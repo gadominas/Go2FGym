@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.24.1';
+const VERSION = '1.25.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -175,7 +175,8 @@ const settings = {
   strongman: false, olympic: false,   // exercise types that need a platform, coach or special gear
   icloudBackup: true,   // mirror history.json to iCloud Drive/Scriptable/Go2FGym-backup
   checkUpdates: true,   // offer new versions from GitHub (asks again 2 days after "Later")
-  silentBeep: false,    // opt-in: rest-timer beep with the Ring/Silent switch on (audio-playback); pauses other music while a timer runs
+  silentBeep: false,    // retired in 1.25.0: the app never plays audio itself
+  restAlert: true,      // notification sound when a rest is over (plays over music, also with the phone locked)
   shareUsage: false, usageAsked: false,  // anonymous usage counts: off until the person agrees
   stravaMode: "funny",  // default tone for Strava posts
   goal: "strength",     // training goal that steers the muscle map and the next workout: run, sprint, strength, look, bb
@@ -241,7 +242,7 @@ const SET_KEYS = {
   font: [(v) => ["sans", "serif"].includes(v), ""], textSize: [(v) => [0.92, 1, 1.12, 1.25].includes(+v), ""],
   unit: [(v) => ["kg", "lb"].includes(v), "reload"],
   strongman: ["bool", "library"], olympic: ["bool", "library"],
-  icloudBackup: ["bool", ""], checkUpdates: ["bool", ""], shareUsage: ["bool", ""], silentBeep: ["bool", ""],
+  icloudBackup: ["bool", ""], checkUpdates: ["bool", ""], shareUsage: ["bool", ""], silentBeep: ["bool", ""], restAlert: ["bool", ""],
   stravaMode: [(v) => ["serious", "funny", "neutral"].includes(v), ""],
   goal: [(v) => ["run", "sprint", "strength", "look", "bb"].includes(v), ""],
 };
@@ -1227,6 +1228,7 @@ async function handOver() {
   await ev(`window.__boot(${J(st)})`);
 }
 
+const REST_NOTE = "go2fgym-rest-over";
 async function handle(m) {
   const p = m.payload || {};
   if (AI_ACTIONS.includes(m.type)) {   // AI settings sheet (app-blueprints · ai-configuration)
@@ -1236,6 +1238,24 @@ async function handle(m) {
     return;
   }
   switch (m.type) {
+    case "rest": {   // end-of-rest sound as an iOS notification: it plays over music instead of stopping it
+      try {
+        await Notification.removePending([REST_NOTE]);
+        await Notification.removeDelivered([REST_NOTE]);
+        const at = Number(p.at) || 0;
+        if (at > Date.now() + 1000 && settings.restAlert !== false) {
+          const n = new Notification();
+          n.identifier = REST_NOTE;
+          n.threadIdentifier = "go2fgym-rest";
+          n.title = "Rest over: GO! 💪";
+          n.body = p.next ? `Next: ${String(p.next).slice(0, 100)}` : "Time for your next set.";
+          n.sound = "default";
+          n.setTriggerDate(new Date(at));
+          await n.schedule();
+        }
+      } catch (e) { startLog("rest notification: " + e); }
+      return;
+    }
     // Settings (app-blueprints · settings): each change is applied and saved at once; the page gets the fresh state.
     case "settings-get":
     case "set":
@@ -1620,68 +1640,21 @@ function webApp() {
   }
 
   // ------------------------------------------------ audio (rest timer)
-  // Go2FGym's sounds mix with other apps (Spotify, YouTube keep playing). "ambient" tells iOS (17+) exactly that;
-  // audio only starts when a rest timer starts, never just because the app was opened or tapped.
-  const canMix = (() => { try { if (navigator.audioSession) { navigator.audioSession.type = "ambient"; return true; } } catch (e) {} return false; })();
-  let actx = null, actxIdle = null;
-  function unlockAudio() {   // call from a tap that starts a rest timer
-    if (!canMix && !silentBeepOn()) return;   // older iOS can't mix Web Audio: no beep rather than stopping your music
-    clearTimeout(actxIdle);
-    try {
-      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === "suspended") actx.resume();
-    } catch (e) { /* no audio */ }
+  // Go2FGym never plays audio itself. In Scriptable's web view, starting any Web Audio or media stops music from
+  // other apps (Spotify, YouTube, podcasts), whatever the page asks for. The end-of-rest sound is an iOS
+  // notification instead (scheduled by the script): notification sounds play over music without stopping it.
+  function unlockAudio() {}
+  function releaseAudio() {}
+  function beep() {}
+  function audioOff() {}
+  function audioOffSoon() {}
+  let restSound = false;
+  const silentBeepOn = () => false;
+  // Tell the script when the current rest ends (0 = no rest), so it can schedule or cancel the notification.
+  function restNotify() {
+    const tg = S.rest.end && typeof showTarget === "function" && S.session ? showTarget() : null;
+    send("rest", { at: S.rest.end || 0, next: tg ? `${tg.en.name}, set ${tg.si + 1}` : "" });
   }
-  function releaseAudio(ms) {   // let go of the audio hardware once the beep has played
-    clearTimeout(actxIdle);
-    actxIdle = setTimeout(() => { try { if (actx && actx.state === "running") actx.suspend(); } catch (e) {} }, ms);
-  }
-  function beep() {
-    if (!actx) return;
-    [0, 0.25, 0.5].forEach((t, i) => {
-      const o = actx.createOscillator();
-      const g = actx.createGain();
-      o.frequency.value = i === 2 ? 1320 : 880;
-      o.connect(g);
-      g.connect(actx.destination);
-      const st = actx.currentTime + t;
-      g.gain.setValueAtTime(0.0001, st);
-      g.gain.exponentialRampToValueAtTime(0.3, st + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.2);
-      o.start(st);
-      o.stop(st + 0.22);
-    });
-  }
-
-  // ── Sound with the Ring/Silent switch on (app-blueprints · audio-playback 1.0.0) ──
-  // iOS mutes a page's sound while the switch is on, unless the page plays media. While the app is making sound
-  // the user asked for, it declares itself a media player (navigator.audioSession, iOS 17+); for speech and
-  // Web Audio a looping second of silence does the same on older iOS. Start inside a tap; stop with the sound.
-  const silentWav = secs => {   // silence as an 8 kHz WAV data URI
-    const n = Math.round(8000 * secs), buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
-    const w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
-    w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, "data"); dv.setUint32(40, n, true); buf.fill(128, 44);
-    let str = ""; buf.forEach(b => { str += String.fromCharCode(b); }); return "data:audio/wav;base64," + btoa(str);
-  };
-  const keepAwake = new Audio(); keepAwake.loop = true; keepAwake.setAttribute("playsinline", "");
-  let keepSrc = "", audioOffT = null;
-  // kind: "speech" (Web Speech), "webaudio" (an AudioContext), "media" (the sound is an <audio> element itself:
-  // iOS plays one media element at a time, so no silence loop next to it)
-  function audioOn(kind) {
-    clearTimeout(audioOffT);
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
-    if (kind === "media") return;
-    try { if (!keepSrc) keepAwake.src = keepSrc = silentWav(1); const p = keepAwake.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
-  }
-  function audioOff() {   // other apps' music can play again
-    clearTimeout(audioOffT);
-    try { keepAwake.pause(); } catch (e) {}
-    try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
-  }
-  function audioOffSoon(ms) { clearTimeout(audioOffT); audioOffT = setTimeout(audioOff, ms); }   // sounds that come and go (games, timers)
-  let restSound = false;   // a media session is on for the rest timer
-  const silentBeepOn = () => CFG.silentBeep === true;
 
   // ------------------------------------------------ history helpers
   const sessionsDesc = () => [...S.history.sessions].sort((a, b) => b.start.localeCompare(a.start));
@@ -1755,8 +1728,7 @@ function webApp() {
   function startRest(seconds, activity) {
     const secs = seconds || CFG.rest;
     S.rest = { end: Date.now() + secs * 1000, total: secs, beeped: false, label: activity || "" };
-    unlockAudio();   // inside the ✓ tap, so the beep may play later; mixes with other apps' audio
-    if (silentBeepOn()) { audioOn("webaudio"); restSound = true; }   // opted in: the beep will play in silent mode
+    restNotify();   // the end-of-rest sound is an iOS notification; it never stops other apps' audio
     const lbl = $("#rest .rest-label");   // a between-sets activity replaces the word "Rest"
     if (lbl) { lbl.textContent = activity ? `🏃 ${activity}` : "Rest"; lbl.classList.toggle("act", !!activity); }
     tick();
@@ -1775,6 +1747,7 @@ function webApp() {
     send("save", { session: done });
     S.session = null;
     S.rest.end = 0;
+    restNotify();
     S.tab = "history";
     S.openSession = done.id;
     focusDay(done.start);
@@ -2104,7 +2077,7 @@ function webApp() {
       <h3 class="sec">Appearance</h3>${lookHTML()}
       <h3 class="sec">Workout</h3>
       <div class="lk-row"><span class="lk-l">Weight unit</span>${segRow("unit", [["kg", "kg"], ["lb", "lb"]], s.unit, "set")}<small class="muted">The app redraws in this unit when you close Settings</small></div>
-      ${swRow("silentBeep", "Beep with silent mode on", "Off: the rest-timer beep mixes with your music and follows the Ring/Silent switch. On: it beeps even in silent mode, but Spotify, YouTube and other apps pause while a rest timer runs.", s.silentBeep === true)}
+      ${swRow("restAlert", "Sound when rest is over", "Plays your iPhone's notification sound when a rest ends, also with the phone locked. Your music keeps playing. The first time, iOS asks to allow notifications for Scriptable.", s.restAlert !== false)}
       <h3 class="sec">Library</h3>
       <p class="hint">Equipment you own. Exercises for it appear in the library.</p>
       ${SET.equipmentAll.map((q) => swRow(q, EQ_NAMES[q] || q, "", s.equipment.includes(q), "equip")).join("")}
@@ -4156,17 +4129,17 @@ function webApp() {
       clearTimeout(draftT);
       send("draft", { session: null });
       S.rest.end = 0;
+      restNotify();
       render();
       toast("Workout discarded");
     }),
     "rest-add": () => {
       const base = Math.max(S.rest.end, Date.now());
       S.rest = { end: base + 30000, total: Math.max(S.rest.total, Math.ceil((base + 30000 - Date.now()) / 1000)), beeped: false, label: S.rest.label || "" };
-      unlockAudio();
-      if (silentBeepOn()) { audioOn("webaudio"); restSound = true; }
+      restNotify();
       tick();
     },
-    "rest-skip": () => { S.rest.end = 0; tick(); },
+    "rest-skip": () => { S.rest.end = 0; restNotify(); tick(); },
     sync: () => {
       if (S.sync) return;
       S.sync = { phase: "Starting download", done: 0, total: 0 };

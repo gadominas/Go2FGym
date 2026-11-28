@@ -4,6 +4,36 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.25.0",
+      "date": "2026-11-28",
+      "title": "Your music never stops",
+      "highlights": [
+        {
+          "icon": "🎧",
+          "title": "Music keeps playing",
+          "text": "Logging a set no longer stops Spotify, YouTube or podcasts. The app plays no audio itself."
+        },
+        {
+          "icon": "🔔",
+          "title": "Rest-over sound",
+          "text": "A notification sound tells you rest is over, on top of your music, even with the phone locked."
+        },
+        {
+          "icon": "🟢",
+          "title": "GO! stays",
+          "text": "The green GO! banner and flash still show when the rest ends."
+        }
+      ],
+      "changes": [
+        "The end-of-rest beep is now an iOS notification with sound (Rest over: GO! and your next set); +30 s moves it and Skip cancels it",
+        "Settings › Workout: Sound when rest is over (on) replaces Beep with silent mode on",
+        "The first time, iOS asks to allow notifications for Scriptable"
+      ],
+      "fixes": [
+        "Logging a set stopped music and video playing in other apps"
+      ]
+    },
+    {
       "version": "1.24.1",
       "date": "2026-11-18",
       "title": "Preview in the Lift show",

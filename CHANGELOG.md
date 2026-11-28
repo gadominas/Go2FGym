@@ -2,6 +2,22 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.25.0 (2026-11-28): Your music never stops
+
+- 🎧 **Music keeps playing**: Logging a set no longer stops Spotify, YouTube or podcasts. The app plays no audio itself.
+- 🔔 **Rest-over sound**: A notification sound tells you rest is over, on top of your music, even with the phone locked.
+- 🟢 **GO! stays**: The green GO! banner and flash still show when the rest ends.
+
+**Changes**
+
+- The end-of-rest beep is now an iOS notification with sound (Rest over: GO! and your next set); +30 s moves it and Skip cancels it
+- Settings › Workout: Sound when rest is over (on) replaces Beep with silent mode on
+- The first time, iOS asks to allow notifications for Scriptable
+
+**Fixes**
+
+- Logging a set stopped music and video playing in other apps
+
 ## 1.24.1 (2026-11-18): Preview in the Lift show
 
 - ▶️ **Quick look in the show**: Tap the exercise photo or name in the Lift show for the 10-second animated preview.
