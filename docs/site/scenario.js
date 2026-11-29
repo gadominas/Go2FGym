@@ -213,6 +213,7 @@ function files(shot) {
   ] } } };
   f[LOCAL + '/go2fgym-usage.json'] = usageFixture();
   if (shot.draft) f[ROOT + '/draft.json'] = draftSession();
+  f['/var/mobile/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents/Go2FGym/settings.json'] = { usageAsked: true };   // the one-time anonymous-usage question, already answered, so shots show the app
   return f;
 }
 

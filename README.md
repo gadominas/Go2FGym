@@ -21,17 +21,46 @@ Tap the muscles. Lift the sets. Log your weights.
 </div>
 <!-- header:end -->
 
+> [!NOTE]
+> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The video is recorded from the real script in the Scriptable emulator, not on a phone, with the same invented data and the AI's answers scripted, so every recording is the same.
+
+> [!IMPORTANT]
+> **Health and safety.** Use Go2FGym and do these exercises entirely at your own risk. It is not medical, physiotherapy or coaching advice. See [Disclaimer](#disclaimer).
+
+## See it in action
+
+<p align="center">
+  <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="Go2FGym in action: three muscle plates picked, an exercise's how-to demo, then the logged history and the AI coach's review"></a>
+</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:36)</p>
+<p align="center">Or take the tour, with plates you can load yourself, on the <a href="https://gadominas.github.io/Go2FGym/"><b>Go2FGym site</b></a>.</p>
+
+## Screenshots
+
 <p align="center">
   <img src="docs/screenshots/01-pick-muscles.png" width="31%" alt="The Train screen: seven weight plates for the muscle groups, with Legs, Glutes and Core loaded and a button to show 201 exercises.">
   <img src="docs/screenshots/02-live-workout.png" width="31%" alt="A workout in progress: a pinned header with the clock, 3,570 kg lifted and a hippo milestone, a completed squat, Romanian deadlift sets being ticked off and the rest timer running.">
   <img src="docs/screenshots/03-build-next.png" width="31%" alt="An AI workout by Claude called Squat day, with a warm-up and exercises with sets, reps, weights, rest and form cues.">
 </p>
-
-> [!NOTE]
-> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain).
-
-> [!IMPORTANT]
-> **Health and safety.** Use Go2FGym and do these exercises entirely at your own risk. It is not medical, physiotherapy or coaching advice. See [Disclaimer](#disclaimer).
+<p align="center">
+  <img src="docs/screenshots/04-exercise-demo.png" width="31%" alt="The Dumbbell Bench Press page: a photo demo with Start, Play and End, the muscles it works and the first step of how to do it.">
+  <img src="docs/screenshots/05-history-calendar.png" width="31%" alt="The History calendar for October 2026 with coloured dots for the muscle groups trained each day and a month summary.">
+  <img src="docs/screenshots/06-progress.png" width="31%" alt="The Progress tab: sets per week for twelve weeks stacked by muscle group, and muscle balance for the last four weeks with Legs most due.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/07-ai-coach.png" width="31%" alt="An AI review by Claude of a push workout: a headline, what went well, what to watch, and Legs, Glutes and Core to focus on next.">
+  <img src="docs/screenshots/08-strava-post.png" width="31%" alt="A funny Strava post written by Claude for a workout, with buttons to copy the title, the description or both.">
+  <img src="docs/screenshots/09-launch.png" width="31%" alt="The launch screen: the Go2FGym dumbbell and name on a dark background, with the tagline Pick. Lift. Log. fading in.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/10-settings.png" width="31%" alt="Settings: Appearance with colours, layout, text size and headline font, then the weight unit and the equipment switches.">
+  <img src="docs/screenshots/11-ai-settings.png" width="31%" alt="AI settings: the after-each-workout switch and token usage for Claude with totals, a 14-day bar chart and tokens per feature and model.">
+  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.12.0 with its three best features and the Update now and Later buttons.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/13-dark-mode.png" width="31%" alt="Build my workout in dark mode: Let AI decide, only bodyweight and bands, 20 minutes, moderate, and a note about a hotel room.">
+  <img src="docs/screenshots/14-widget.png" width="31%" alt="The medium widget: yesterday's workout of chest, shoulders and arms with 15 sets, Monday's workout, and 2 workouts this week.">
+</p>
 
 ## Highlights
 
@@ -52,28 +81,6 @@ Go2FGym is short for **Go to the f\*\*\*g gym**. It starts from what you have: i
 - **Free, private and offline.** No account, no subscription, no ads. The library lives on your iPhone, Settings apply at once, and new versions are offered in the app.
 
 > Inspired by the early risers of the **[7AM Club](https://www.instagram.com/7amclub__/)** community.
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/04-exercise-demo.png" width="31%" alt="The Dumbbell Bench Press page: a photo demo with Start, Play and End, the muscles it works and the first step of how to do it.">
-  <img src="docs/screenshots/05-history-calendar.png" width="31%" alt="The History calendar for October 2026 with coloured dots for the muscle groups trained each day and a month summary.">
-  <img src="docs/screenshots/06-progress.png" width="31%" alt="The Progress tab: sets per week for twelve weeks stacked by muscle group, and muscle balance for the last four weeks with Legs most due.">
-</p>
-<p align="center">
-  <img src="docs/screenshots/07-ai-coach.png" width="31%" alt="An AI review by Claude of a push workout: a headline, what went well, what to watch, and Legs, Glutes and Core to focus on next.">
-  <img src="docs/screenshots/08-strava-post.png" width="31%" alt="A funny Strava post written by Claude for a workout, with buttons to copy the title, the description or both.">
-  <img src="docs/screenshots/09-launch.png" width="31%" alt="The launch screen: the Go2FGym dumbbell and name on a dark background, with the tagline Pick. Lift. Log. fading in.">
-</p>
-<p align="center">
-  <img src="docs/screenshots/10-settings.png" width="31%" alt="Settings: Appearance with colours, layout, text size and headline font, then the weight unit and the equipment switches.">
-  <img src="docs/screenshots/11-ai-settings.png" width="31%" alt="AI settings: the after-each-workout switch and token usage for Claude with totals, a 14-day bar chart and tokens per feature and model.">
-  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.12.0 with its three best features and the Update now and Later buttons.">
-</p>
-<p align="center">
-  <img src="docs/screenshots/13-dark-mode.png" width="31%" alt="Build my workout in dark mode: Let AI decide, only bodyweight and bands, 20 minutes, moderate, and a note about a hotel room.">
-  <img src="docs/screenshots/14-widget.png" width="31%" alt="The medium widget: yesterday's workout of chest, shoulders and arms with 15 sets, Monday's workout, and 2 workouts this week.">
-</p>
 
 ## Install
 

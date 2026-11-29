@@ -20,6 +20,8 @@
     "strava"
   ],
   "install": {
+    "repo": "gadominas/Go2FGym",
+    "branch": "main",
     "kept": "Your workouts, library and settings are kept.",
     "firstRun": "Open it, accept the disclaimer, then download the exercise library on Wi-Fi (about 36 MB, once)."
   }

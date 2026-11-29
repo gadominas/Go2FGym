@@ -1,0 +1,528 @@
+<!doctype html>
+<!--
+  Go2FGym's product site (app-blueprints repo-site/PRODUCT-SITE.md, from templates/site/index.html).
+  Check it with: node repo-site/tools/check-site.js <repo> --render
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Go2FGym: know what to lift, and see yourself get stronger</title>
+<meta name="description" content="Go2FGym turns the muscles you want to train into a home workout with demos, logged sets and an AI coach. Free for iPhone and iPad, in Scriptable.">
+<meta property="og:title" content="Go2FGym: Pick. Lift. Log.">
+<meta property="og:description" content="The muscles you want to train go in. A workout with how-to demos, logged sets and your next plan come out.">
+<meta property="og:image" content="https://gadominas.github.io/Go2FGym/assets/og.png">
+<meta property="og:url" content="https://gadominas.github.io/Go2FGym/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F3F5EE">
+<link rel="icon" href="assets/icon-1024.png">
+<link rel="apple-touch-icon" href="assets/icon-1024.png">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* ── PER APP: fonts and tokens (PRODUCT-SITE.md › 3) ── two families, self-hosted in assets/fonts with their licences */
+@font-face{font-family:"Archivo";src:url(assets/fonts/archivo.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Manrope";src:url(assets/fonts/manrope-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Manrope";src:url(assets/fonts/manrope-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Manrope";src:url(assets/fonts/manrope-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Manrope";src:url(assets/fonts/manrope-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+  /* the app's own palette, from its icon, launch screen and widget accent; never a stock look */
+  --page:#F3F5EE; --paper:#FFFFFF; --ground:#15181D; --ground-2:#1E232B;     /* ground: the dark bands (video, screens, footer) */
+  --ink:#15181D; --ink-2:#3B4250; --mute:#5E6673; --rule:#D5DAE0;
+  --accent:#A3E635; --accent-hover:#BEF264; --accent-ink:#15181D;   /* the install button; accent-ink is its text (4.5:1 or more) */
+  --accent-deep:#4D7C0F;                                                  /* the accent as text on --page (4.5:1 or more) */
+  --focus:#2E5BDA;
+  --mark:linear-gradient(90deg,#15181D 0 .18em,transparent .18em calc(100% - .18em),#15181D calc(100% - .18em)),linear-gradient(#A3E635,#A3E635) 0 50%/100% 45% no-repeat;
+  --display:"Archivo", ui-sans-serif, system-ui, sans-serif; --body:"Manrope", ui-sans-serif, system-ui, sans-serif;
+  --wrap:1160px; --gut:clamp(20px, 5vw, 56px);
+}
+/* ── shared: the same in every product site ── */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:400 17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--gut)}
+h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(34px,4.4vw,56px);line-height:1.02;font-weight:800}
+p{margin:0}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.5;color:var(--ink-2);max-width:34em}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--paper);padding:8px 12px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;font:600 17px/1 var(--body);text-decoration:none;border-radius:14px;padding:15px 22px;border:0;cursor:pointer}
+.btn-main{background:var(--accent);color:var(--accent-ink)}
+.btn-main:hover{background:var(--accent-hover)}
+.btn-line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn-line:hover{background:rgba(21,24,29,.06)}
+.btn svg{width:18px;height:18px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:20;background:rgba(237,239,241,.86);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .2s}
+.bar.scrolled{border-bottom-color:var(--rule)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 21px/1 var(--display);letter-spacing:-.02em}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand b{color:var(--accent-deep)}
+.bar nav{display:flex;align-items:center;gap:26px;font-weight:500;font-size:15.5px}
+.bar nav a{text-decoration:none;color:var(--ink-2)}
+.bar nav a:hover{color:var(--ink)}
+.bar .btn{padding:10px 16px;font-size:15px;border-radius:11px}
+@media (max-width:760px){.bar nav a:not(.btn){display:none}}
+
+/* hero */
+.hero{padding:clamp(40px,7vw,96px) 0 clamp(56px,8vw,110px)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(32px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(58px,8.6vw,118px);line-height:.92;font-weight:800;letter-spacing:-.035em}
+.hero h1 span{display:block}
+.hero h1 .mark{position:relative;width:max-content}
+.hero h1 .mark{margin-bottom:.12em}
+.hero h1 .mark::after{content:"";position:absolute;left:.04em;right:.08em;bottom:-.13em;height:.085em;border-radius:99px;background:var(--mark)}
+.hero .lead{margin:30px 0 34px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.facts{margin-top:22px;font-size:15px;color:var(--mute);max-width:36em}
+@media (max-width:920px){.hero .wrap{grid-template-columns:1fr}}
+
+/* video */
+.film{background:var(--ground);color:#F6F7F9;padding:clamp(64px,9vw,120px) 0}
+.film .wrap{display:grid;grid-template-columns:auto 1fr;gap:clamp(36px,6vw,88px);align-items:center}
+.film h2{color:#fff}
+.film .lead{color:#C9CED6;margin:18px 0 28px}
+.phone{width:min(330px,78vw);border-radius:44px;padding:11px;background:#2A303A;box-shadow:0 0 0 1px #3A414D,0 40px 80px -30px rgba(0,0,0,.7)}
+.phone video,.phone img{border-radius:34px;width:100%;aspect-ratio:390/844;object-fit:cover;object-position:top;background:#0E1116}
+.chapters{list-style:none;margin:0;padding:0;border-top:1px solid #2F3540;max-width:520px}
+.chapters li{border-bottom:1px solid #2F3540}
+.chapters button{width:100%;display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:baseline;text-align:left;background:none;border:0;color:#AEB5BF;font:500 17px/1.4 var(--body);padding:13px 0;cursor:pointer}
+.chapters button time{font-variant-numeric:tabular-nums;color:#7D8592;font-size:15px}
+.chapters button:hover{color:#fff}
+.chapters button.on{color:#fff}
+.chapters button.on time{color:var(--accent)}
+.film .note{color:#7D8592;font-size:14px;margin-top:18px;max-width:520px}
+@media (max-width:820px){.film .wrap{grid-template-columns:1fr;justify-items:center}.film .film-copy{width:100%}}
+
+/* story */
+.story{padding:clamp(72px,10vw,140px) 0 clamp(40px,6vw,80px)}
+.story-head{max-width:720px;margin-bottom:clamp(36px,5vw,64px)}
+.story-head .lead{margin-top:18px}
+.story-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,96px)}
+.stage{position:sticky;top:96px;height:calc(100vh - 130px);max-height:760px;display:flex;align-items:center;justify-content:center}
+.stage .phone{background:#20252D;width:min(340px,100%)}
+.stage .screens{position:relative;border-radius:34px;overflow:hidden;aspect-ratio:390/844}
+.stage .screens img{position:absolute;inset:0;width:100%;height:100%;border-radius:0;opacity:0;transition:opacity .45s ease}
+.stage .screens img.on{opacity:1}
+.steps{list-style:none;margin:0;padding:0}
+.step{min-height:68vh;display:flex;flex-direction:column;justify-content:center;padding:24px 0;opacity:.38;transition:opacity .35s}
+.step.on{opacity:1}
+.step time{font:600 15px var(--body);color:var(--accent-deep)}
+.step h3{font-size:clamp(28px,3vw,38px);line-height:1.08;margin:6px 0 12px;font-weight:700}
+.step p{color:var(--ink-2);max-width:30em;font-size:18px}
+.step .inline-shot{display:none}
+@media (max-width:860px){
+  .story-grid{grid-template-columns:1fr}.stage{display:none}
+  .step{min-height:0;opacity:1;padding:22px 0 34px}
+  .step .inline-shot{display:block;height:auto;aspect-ratio:390/844;width:min(300px,82vw);margin:18px 0 0;border-radius:30px;box-shadow:0 0 0 9px #20252D,0 24px 50px -24px rgba(0,0,0,.5)}
+}
+
+/* screens strip */
+.strip{padding:clamp(56px,8vw,100px) 0 clamp(64px,9vw,110px);background:var(--ground-2);color:#F6F7F9;overflow:hidden}
+.strip-head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:30px}
+.strip h2{color:#fff}
+.strip-nav{display:flex;gap:8px}
+.strip-nav button{width:46px;height:46px;border-radius:50%;border:1.5px solid #3A414D;background:none;color:#fff;cursor:pointer;display:grid;place-items:center}
+.strip-nav button:hover{background:#2A303A}
+.strip-nav svg{width:20px;height:20px}
+.rail{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(var(--gut), calc((100vw - var(--wrap)) / 2 + var(--gut))) 18px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail img{flex:none;width:clamp(230px,24vw,300px);height:auto;aspect-ratio:360/840;scroll-snap-align:start;border-radius:22px}
+.rail img.wide{width:clamp(320px,34vw,420px);aspect-ratio:360/331;align-self:center}
+
+/* install */
+.install{padding:clamp(72px,10vw,130px) 0}
+.install-grid>*,.how>li>div{min-width:0}
+.install-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(32px,6vw,80px);margin-top:42px;align-items:start}
+.how{list-style:none;margin:0;padding:0;counter-reset:s}
+.how>li{counter-increment:s;display:grid;grid-template-columns:52px 1fr;gap:14px;padding:22px 0;border-top:1.5px solid var(--rule)}
+.how>li::before{content:counter(s);font:800 30px/1 var(--display);color:var(--accent-deep)}
+.how h3{font-size:23px;line-height:1.2;margin-bottom:6px}
+.how p{color:var(--ink-2)}
+.code{position:relative;margin-top:12px;background:var(--ground);color:#E6E9EE;border-radius:16px;padding:50px 18px 16px;font:14px/1.6 ui-monospace,"SF Mono",Menlo,monospace;overflow-x:auto;white-space:pre}
+.copy{position:absolute;top:10px;right:10px;font:600 13.5px var(--body);border:0;border-radius:9px;padding:7px 12px;background:#2E3540;color:#fff;cursor:pointer}
+.copy:hover{background:#3A4250}
+.copy.ok{background:var(--accent);color:var(--accent-ink)}
+.aside{background:var(--paper);border-radius:26px;padding:26px}
+.aside h3{font-size:22px;margin-bottom:8px}
+.aside p{color:var(--ink-2);font-size:16px}
+.qr{width:150px;height:150px;margin:18px 0 6px;padding:8px;background:#fff;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--rule)}
+.aside .small{font-size:14px;color:var(--mute)}
+details.server{margin-top:34px;border-top:1.5px solid var(--rule);padding-top:22px}
+details.server summary{cursor:pointer;font:700 23px/1.2 var(--display);list-style:none;display:flex;justify-content:space-between;gap:12px}
+details.server summary::-webkit-details-marker{display:none}
+details.server summary::after{content:"+";font-weight:500;color:var(--mute)}
+details.server[open] summary::after{content:"–"}
+details.server .lead{margin-top:10px;font-size:17px}
+@media (max-width:900px){.install-grid{grid-template-columns:1fr}.desk-only{display:none}.aside{padding:20px 22px}.aside .small{font-size:15px;color:var(--ink-2)}}
+
+/* trust */
+.trust{padding:0 0 clamp(72px,10vw,120px)}
+.trust ul{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 clamp(28px,5vw,64px)}
+.trust li{padding:20px 0;border-top:1.5px solid var(--rule)}
+.trust li b{display:block;font:700 20px/1.25 var(--display);margin-bottom:4px}
+.trust li span{color:var(--ink-2)}
+@media (max-width:760px){.trust ul{grid-template-columns:1fr}}
+
+footer{background:var(--ground);color:#AEB5BF;padding:48px 0 calc(48px + env(safe-area-inset-bottom));font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
+footer a{color:#E6E9EE;text-decoration:none}
+footer a:hover{text-decoration:underline}
+footer .links{display:flex;flex-wrap:wrap;gap:22px}
+.sisters{display:flex;gap:8px;align-items:center}
+.sisters img{width:30px;height:30px;border-radius:8px}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .ci,.dot{animation:none}
+  .step,.stage .screens img,.pill{transition:none}
+}
+
+/* explain (optional): the app's one idea a visitor must get, as a definition list */
+.legend{padding:clamp(40px,6vw,80px) 0}
+.legend .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(32px,6vw,80px);align-items:start}
+.legend dl{margin:0;display:grid;gap:22px}
+.legend dt{display:flex;align-items:center;gap:12px;font:700 22px/1.2 var(--display)}
+.legend dt i{font-style:normal;font:600 14px var(--body);border-radius:99px;padding:4px 12px}
+.legend dd{margin:6px 0 0;color:var(--ink-2);max-width:32em}
+@media (max-width:860px){.legend .wrap{grid-template-columns:1fr}}
+
+/* ── PER APP: the demo's own styles (GrillIt: .grill, .q, .rec, .acts …) and the explain section's chips ── */
+.bar{background:rgba(243,245,238,.86)}
+.hero h1{font-weight:800;letter-spacing:-.04em;font-stretch:112%}
+h2{font-weight:800;letter-spacing:-.03em}
+.step h3,.how h3,.trust li b{font-weight:700}
+.hero h1 .mark::after{height:.2em;bottom:-.22em;border-radius:3px;background:var(--mark)}
+.hero h1 .mark{margin-bottom:.26em}
+.gy{background:var(--paper);border-radius:28px;padding:22px 22px 16px;box-shadow:0 1px 0 var(--rule),0 30px 60px -28px rgba(30,40,10,.3)}
+.gy-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.gy-top small{display:block;color:var(--accent-deep);font-weight:700;font-size:13.5px}
+.gy-top h3{font-size:22px;line-height:1.2;margin-top:4px;font-weight:800}
+.replay{flex:none;border:0;background:none;color:var(--mute);font:500 14px var(--body);cursor:pointer;padding:6px 0}
+.replay:hover{color:var(--ink)}
+.gy-steps{list-style:none;display:flex;gap:6px;margin:14px 0;padding:0;font-size:13px}
+.gy-steps li{flex:1;text-align:center;padding:5px 0;border-radius:99px;border:1.5px solid var(--rule);color:var(--mute);transition:background .3s,color .3s}
+.gy[data-p="0"] li[data-i="0"],.gy[data-p="1"] li[data-i="0"],.gy[data-p="2"] li[data-i="1"],.gy[data-p="3"] li[data-i="2"]{background:#0E1116;border-color:#0E1116;color:#fff}
+.gy-stage{position:relative;height:290px;border:1.5px solid var(--rule);border-radius:20px;overflow:hidden}
+.pn{position:absolute;inset:0;padding:14px;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;pointer-events:none}
+.gy[data-p="0"] .pn0,.gy[data-p="1"] .pn0,.gy[data-p="2"] .pn1,.gy[data-p="3"] .pn2{opacity:1;transform:none}
+.plates{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center;margin-top:4px}
+.pl{width:84px;height:84px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 14px var(--body);color:#fff;background:radial-gradient(circle at 50% 50%,#3F4651 0 34%,#2A303A 35%);box-shadow:inset 0 0 0 5px #4B5361;transition:background .35s,box-shadow .35s,transform .35s}
+.pl b{font-size:12px;opacity:.8}
+.gy[data-p="1"] .pl.sel{background:radial-gradient(circle at 50% 50%,#22A34A 0 34%,#15803D 35%);box-shadow:inset 0 0 0 5px #A3E635,0 0 0 3px #A3E635;transform:scale(1.04)}
+.gy[data-p="1"] .pl.sel[data-g="c"]{background:radial-gradient(circle at 50% 50%,#EF4444 0 34%,#B91C1C 35%)}
+.sel-n{text-align:center;font-size:13.5px;color:var(--mute);margin-top:12px;opacity:0;transition:opacity .3s}
+.gy[data-p="1"] .sel-n{opacity:1}
+.ex{display:flex;flex-direction:column;margin-bottom:8px}.ex b{font:800 18px var(--display)}.ex span{font-size:13px;color:var(--mute)}
+.set{display:grid;grid-template-columns:28px 1fr 1fr 32px;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--rule);font-size:15px}
+.set i{font-style:normal;font-weight:700;color:var(--mute)}
+.set em{font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#ECFCCB;color:#3F6212;font-weight:800}
+.rest{margin-top:12px;background:#0E1116;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}.rest b{color:#A3E635;font-variant-numeric:tabular-nums}.rest span{color:#AEB5BF}
+.ai{font-size:11.5px;font-weight:700;color:#3F6212;background:#ECFCCB;border-radius:6px;padding:2px 6px}
+.pn2 h4{font:800 18px/1.3 var(--display);margin:8px 0 10px;letter-spacing:-.01em}
+.fl{font-size:12.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.fn{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.fn span{font-size:12.5px;font-weight:700;border-radius:6px;padding:2px 7px}.hard{background:#FEE2E2;color:#B91C1C}.mod{background:#FEF3C7;color:#92400E}
+.gy-go{width:100%;margin-top:14px;font:700 16px/1 var(--body);border:0;border-radius:13px;padding:15px;background:#0E1116;color:#fff;cursor:pointer;transition:transform .12s,background .2s}
+.gy-go:hover{background:#1E232B}
+.gy[data-p="1"] .gy-go{background:#A3E635;color:#15181D}
+.gy-go.press{transform:scale(.97)}
+.gy-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){.pn,.pl,.gy-steps li,.gy-go,.sel-n{transition:none}}
+@media (max-width:420px){.gy{padding:18px 16px 14px}.pl{width:74px;height:74px}.gy-foot{flex-direction:column;gap:2px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Go2FGym home"><img src="assets/icon-1024.png" alt="" width="34" height="34"><span>Go2F<b>Gym</b></span></a>
+    <nav aria-label="Main">
+      <a href="#video">Watch</a>
+      <a href="#story">Dovydas's week</a>
+      <a href="#screens">Screens</a>
+      <a href="https://github.com/gadominas/Go2FGym">GitHub</a>
+      <a class="btn btn-main" href="#install">Install free</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<!-- Hero: the tagline's three beats as the headline, one plain paragraph, two buttons, the facts, and the app's live demo -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1><span>Pick.</span><span class="mark">Lift.</span><span>Log.</span></h1>
+      <p class="lead">The muscles you want to train go in. A workout with how-to demos, logged sets and your next plan come out.</p>
+      <div class="cta">
+        <a class="btn btn-main" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install Go2FGym free</a>
+        <a class="btn btn-line" href="#video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Watch it, 36 seconds</a>
+      </div>
+      <p class="facts">Free · iPhone and iPad · Runs in the free Scriptable app · AI coach is optional, with your own Claude or OpenAI key</p>
+    </div>
+    <!-- PER APP: the live demo (PRODUCT-SITE.md › 2). The app's main job as something a visitor can try in five seconds,
+         playing by itself until they tap, then theirs. Plain HTML, CSS and JS here, with invented content, labelled as an example. -->
+    <div class="gy" id="gy" aria-label="A live example of Go2FGym" data-p="0">
+      <div class="gy-top">
+        <div><small id="gy-k">Train what today?</small><h3 id="gy-h">Load one or more plates</h3></div>
+        <button class="replay" id="gy-replay" type="button">Replay</button>
+      </div>
+      <ol class="gy-steps" aria-label="Steps"><li data-i="0">Pick</li><li data-i="1">Lift</li><li data-i="2">Log</li></ol>
+      <div class="gy-stage" aria-live="polite">
+        <div class="pn pn0">
+          <div class="plates">
+            <span class="pl sel" data-g="c">Chest<b>40</b></span><span class="pl">Back<b>51</b></span><span class="pl">Legs<b>133</b></span>
+            <span class="pl">Shoulders<b>73</b></span><span class="pl">Arms<b>96</b></span><span class="pl sel" data-g="k">Core<b>54</b></span>
+          </div>
+          <p class="sel-n">2 selected: Chest + Core · <b>94 exercises</b></p>
+        </div>
+        <div class="pn pn1">
+          <div class="ex"><b>Dumbbell Bench Press</b><span>Chest · dumbbell · compound</span></div>
+          <div class="set"><i>1</i><span>10 reps</span><span>24 kg</span><em>✓</em></div>
+          <div class="set"><i>2</i><span>10 reps</span><span>26 kg</span><em>✓</em></div>
+          <div class="set"><i>3</i><span>10 reps</span><span>26 kg</span><em>✓</em></div>
+          <div class="rest">Rest <b>1:30</b> · <span>760 kg lifted</span></div>
+        </div>
+        <div class="pn pn2">
+          <span class="ai">✦ AI review by Claude</span>
+          <h4>Dumbbell bench press went up to 26 kg for all three sets of 10, your best yet.</h4>
+          <p class="fl">Focus next</p>
+          <div class="fn"><b>Legs</b><span class="hard">Hard, 10 sets</span></div>
+          <div class="fn"><b>Glutes</b><span class="mod">Moderate, 4 sets</span></div>
+        </div>
+      </div>
+      <button class="gy-go" id="gy-go" type="button">Load Chest and Core</button>
+      <div class="gy-foot"><span>Tap the button to try it.</span><span>Example, not live AI</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Video: the intro (repo-site VIDEO.md) in a phone frame, plays muted when in view; chapters seek and follow along -->
+<section class="film" id="video">
+  <div class="wrap">
+    <div class="phone">
+      <video id="vid" src="assets/media/intro.mp4" poster="assets/media/poster.jpg" muted playsinline loop preload="metadata" aria-label="Three muscle plates picked, an exercise's how-to demo, then the logged history and the AI coach's review"></video>
+    </div>
+    <div class="film-copy">
+      <h2>From plates to progress</h2>
+      <p class="lead">Pick what to train, see how it's done, then let the history and the coach tell you how it went.</p>
+      <ol class="chapters" id="chapters">
+        <li><button type="button" data-t="0"><time>0:00</time>The dumbbell draws itself: the launch screen</button></li>
+        <li><button type="button" data-t="3"><time>0:03</time>Train what today? Pick the plates</button></li>
+        <li><button type="button" data-t="9"><time>0:09</time>Every exercise for those muscles</button></li>
+        <li><button type="button" data-t="12"><time>0:12</time>How an exercise is done, start to end</button></li>
+        <li><button type="button" data-t="21"><time>0:21</time>Your month of workouts</button></li>
+        <li><button type="button" data-t="24"><time>0:24</time>The coach's review of the last workout</button></li>
+        <li><button type="button" data-t="30"><time>0:30</time>What to train next, and how hard</button></li>
+      </ol>
+      <p class="note">Recorded from the real app in the Scriptable emulator, with an invented training history and the AI coach's answers scripted.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Story: a few days of a named, invented person or team using the app, told as steps (it is a sequence). The phone on
+     the left shows each step's screen (bare screens from site-assets.js); on phones each step carries its own screen. -->
+<section class="story" id="story">
+  <div class="wrap">
+    <div class="story-head">
+      <h2>A week of training at home</h2>
+      <p class="lead">Dovydas has dumbbells, a bench and no trainer. An invented example, told with the app's real screens.</p>
+    </div>
+    <div class="story-grid">
+      <div class="stage" aria-hidden="true">
+        <div class="phone"><div class="screens" id="story-screens">
+          <img class="on" width="390" height="844" src="assets/screens/01-pick-muscles.webp" alt="" data-s="0">
+          <img width="390" height="844" src="assets/screens/04-exercise-demo.webp" alt="" data-s="1">
+          <img width="390" height="844" src="assets/screens/02-live-workout.webp" alt="" data-s="2">
+          <img width="390" height="844" src="assets/screens/07-ai-coach.webp" alt="" data-s="3">
+          <img width="390" height="844" src="assets/screens/05-history-calendar.webp" alt="" data-s="4">
+          <img width="390" height="844" src="assets/screens/03-build-next.webp" alt="" data-s="5">
+        </div></div>
+      </div>
+      <ol class="steps" id="steps">
+        <li class="step on" data-s="0"><time>Monday, 18:30</time><h3>Plates, not a plan</h3>
+          <p>Dovydas trains at home three evenings a week. He loads the plates for what he wants today; each shows how many exercises it holds.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/01-pick-muscles.webp" alt="Pick the muscles: plates with exercise counts" loading="lazy"></li>
+        <li class="step" data-s="1"><time>18:32</time><h3>How it is done</h3>
+          <p>A start-to-end photo demo, the muscles it works and numbered steps, before the first set.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/04-exercise-demo.webp" alt="An exercise demo with start and end photos and steps" loading="lazy"></li>
+        <li class="step" data-s="2"><time>18:40</time><h3>Logged as he lifts</h3>
+          <p>Sets come prefilled from last time, a rest timer runs between them, and the header counts the kilograms lifted.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/02-live-workout.webp" alt="A live workout with prefilled sets and a rest timer" loading="lazy"></li>
+        <li class="step" data-s="3"><time>19:20</time><h3>A coach who read every set</h3>
+          <p>After the workout: what went well, what to watch, and what to train next and how hard.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/07-ai-coach.webp" alt="The coach review after a workout" loading="lazy"></li>
+        <li class="step" data-s="4"><time>Sunday</time><h3>The month at a glance</h3>
+          <p>Coloured dots show which muscle groups he trained each day.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/05-history-calendar.webp" alt="The history calendar with coloured dots per muscle group" loading="lazy"></li>
+        <li class="step" data-s="5"><time>Monday again</time><h3>Next workout in one tap</h3>
+          <p>Build next turns his history and the coach's advice into a ready plan.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/03-build-next.webp" alt="Build next: a ready plan from history and advice" loading="lazy"></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- Explain (optional): the app's one idea a visitor must get, if it has one (GrillIt: the grill card's three labels) -->
+
+
+<!-- Screens: every labelled card from docs/screenshots, as written by site-assets.js, in shot order -->
+<section class="strip" id="screens" aria-label="Screens">
+  <div class="wrap strip-head">
+    <h2>Every screen</h2>
+    <div class="strip-nav"><button type="button" id="prev" aria-label="Previous screens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" id="next" aria-label="More screens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  </div>
+  <div class="rail" id="rail" tabindex="0" aria-label="Screenshots, scroll sideways">
+    <img src="assets/cards/01-pick-muscles.webp" width="360" height="840" alt="Pick the muscles: load the plates you want to train; each shows how many exercises you can do" loading="lazy">
+    <img src="assets/cards/02-live-workout.webp" width="360" height="840" alt="Log it as you lift: sets prefilled, a rest timer, and a pinned header with kg lifted and milestones" loading="lazy">
+    <img src="assets/cards/03-build-next.webp" width="360" height="840" alt="Next workout in one tap: build next turns your history and the coach’s advice into a ready plan" loading="lazy">
+    <img src="assets/cards/04-exercise-demo.webp" width="360" height="840" alt="See how it’s done: a start-to-end photo demo, the muscles it works and numbered steps" loading="lazy">
+    <img src="assets/cards/05-history-calendar.webp" width="360" height="840" alt="Your month at a glance: coloured dots show the muscle groups you trained each day" loading="lazy">
+    <img src="assets/cards/06-progress.webp" width="360" height="840" alt="Progress and balance: sets per week by muscle group, and which group is most due" loading="lazy">
+    <img src="assets/cards/07-ai-coach.webp" width="360" height="840" alt="Coach review after each workout: what went well, what to watch, and what to train next and how hard" loading="lazy">
+    <img src="assets/cards/08-strava-post.webp" width="360" height="840" alt="Strava post, written for you: a title and description in a serious, funny or neutral tone, ready to paste" loading="lazy">
+    <img src="assets/cards/09-launch.webp" width="360" height="840" alt="Launch screen: the dumbbell draws itself, then “Pick. Lift. Log.” Tap to skip" loading="lazy">
+    <img src="assets/cards/10-settings.webp" width="360" height="840" alt="Settings: colours, layout and text size, your equipment, units and rest timer" loading="lazy">
+    <img src="assets/cards/11-ai-settings.webp" width="360" height="840" alt="AI settings: your own Claude or OpenAI key, any model, and the tokens each feature used" loading="lazy">
+    <img src="assets/cards/12-update.webp" width="360" height="840" alt="New versions in the app: each release offers its three best features; Later asks again in two days" loading="lazy">
+    <img src="assets/cards/13-dark-mode.webp" width="360" height="840" alt="Dark mode: follows your iPhone. Here, a 20-minute hotel-room workout with one band" loading="lazy">
+    <img class="wide" src="assets/cards/14-widget.webp" width="360" height="331" alt="Your week at a glance: the last workout and this week’s sessions on the Home Screen" loading="lazy">
+  </div>
+</section>
+
+<!-- Install: the README's Install section, word for word in substance (INSTALL-GUIDE.md), with Copy and a QR code -->
+<section class="install" id="install">
+  <div class="wrap">
+    <h2>Install in two minutes</h2>
+    <p class="lead" style="margin-top:18px">Go2FGym runs inside Scriptable, a free app for iPhone and iPad. Nothing else is required; the AI coach needs your own Claude or OpenAI key.</p>
+    <div class="install-grid">
+      <div>
+        <ol class="how">
+          <li><div><h3>Get Scriptable</h3><p>Free on the <a href="https://apps.apple.com/app/scriptable/id1405459188">App Store</a>, for iPhone and iPad.</p></div></li>
+          <li><div><h3>Paste the installer</h3><p>In Scriptable, tap <b>+</b>, paste these two lines, name the script <i>Go2FGym Installer</i> and tap ▶.</p>
+            <div class="code" id="loader"><button class="copy" type="button" data-copy="loader">Copy</button>const code = await new Request("https://raw.githubusercontent.com/gadominas/Go2FGym/main/install.js").loadString();
+await eval("(async () => {" + code + "\n})()");</div></div></li>
+          <li><div><h3>Open Go2FGym</h3><p>Tap <b>Open Go2FGym</b>, accept the disclaimer, and tap <b>Download library</b> on Wi-Fi (about 36 MB, once). From then on Go2FGym works offline.</p></div></li>
+        </ol>
+        
+      </div>
+      <aside class="aside">
+        <div class="desk-only"><h3>On a computer?</h3>
+        <p>Scan this with your iPhone's camera to open these steps there.</p>
+        <img class="qr" src="assets/qr-install.svg" alt="QR code linking to this install section" width="150" height="150"></div>
+        <p class="small">Updates arrive inside the app: Go2FGym offers each new version with its three best changes. Your workouts, library and settings are kept.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- Privacy: four plain statements, each true of the app as it is (the README's Privacy and security section) -->
+<section class="trust" id="privacy">
+  <div class="wrap">
+    <h2>Your training stays yours</h2>
+    <ul>
+      <li><b>Everything stays on your phone</b><span>No account and no server. Your history is a plain JSON file in Scriptable's Go2FGym folder.</span></li>
+      <li><b>The library comes from GitHub, once</b><span>Exercises and their photos download once; after that Go2FGym works offline.</span></li>
+      <li><b>AI only if you add a key</b><span>The coach is optional; its requests go only to the provider whose key you added, from the iOS Keychain.</span></li>
+      <li><b>Counts only if you say yes</b><span>Anonymous usage counts are off until you agree, and never include your exercises, weights or notes.</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/gadominas/Go2FGym">GitHub</a>
+      <a href="https://github.com/gadominas/Go2FGym/blob/main/CHANGELOG.md">What's new</a>
+      <a href="https://github.com/gadominas/Go2FGym/blob/main/docs/BLUEPRINTS.md">Built with app-blueprints</a>
+    </div>
+    <div class="sisters" aria-label="More apps like this">
+      <span>More apps like this</span>
+      <a href="https://github.com/gadominas/StravaFeed"><img src="https://raw.githubusercontent.com/gadominas/StravaFeed/main/docs/icon-1024.png" alt="Strava Daily Digest" width="30" height="30"></a><a href="https://github.com/gadominas/BlogPulse"><img src="https://raw.githubusercontent.com/gadominas/BlogPulse/main/docs/icon-1024.png" alt="BlogPulse" width="30" height="30"></a><a href="https://github.com/gadominas/Vintly"><img src="https://raw.githubusercontent.com/gadominas/Vintly/main/docs/icon-1024.png" alt="Vintly" width="30" height="30"></a><a href="https://github.com/gadominas/VisionX"><img src="https://raw.githubusercontent.com/gadominas/VisionX/main/docs/icon-1024.png" alt="VisionX" width="30" height="30"></a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (s) { return document.querySelector(s); };
+
+  // top bar: a hairline once the page scrolls
+  var bar = $('#bar');
+  addEventListener('scroll', function () { bar.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
+
+  // ── PER APP: the live demo. Starts when on screen; stops playing by itself the moment a visitor taps; Reduce Motion
+  //    shows it still, ready to tap. GrillIt's is the reference (a question, its recommended answer, the card filling up).
+  var gy = $('#gy'), ggo = $('#gy-go'), gk = $('#gy-k'), gh = $('#gy-h');
+  var GY = [
+    { k: 'Train what today?', h: 'Load one or more plates', go: 'Load Chest and Core' },
+    { k: '2 selected', h: 'Chest + Core, 94 exercises', go: 'Lift' },
+    { k: 'Workout, live', h: 'Every set, logged as you lift', go: 'Finish and review' },
+    { k: 'Coach review', h: 'What went well, what is next', go: 'Start again' }
+  ];
+  var gp = 0, gauto = !reduce, gtimer = null;
+  function gshow(n) { gp = n; gy.setAttribute('data-p', n); gk.textContent = GY[n].k; gh.textContent = GY[n].h; ggo.textContent = GY[n].go; }
+  function gpress() { ggo.classList.add('press'); setTimeout(function () { ggo.classList.remove('press'); }, 160); }
+  function gtick() { if (!gauto) return; gpress(); gshow((gp + 1) % GY.length); gtimer = setTimeout(gtick, gp === 3 ? 4000 : 2700); }
+  function gstart() { clearTimeout(gtimer); if (gauto) gtimer = setTimeout(gtick, 2200); }
+  ggo.addEventListener('click', function () { gauto = false; clearTimeout(gtimer); gshow((gp + 1) % GY.length); });
+  $('#gy-replay').addEventListener('click', function () { clearTimeout(gtimer); gshow(0); gstart(); });
+  gy.addEventListener('pointerdown', function (e) { if (e.target !== $('#gy-replay')) { gauto = false; clearTimeout(gtimer); } });
+  var gseen = false;
+  new IntersectionObserver(function (es) { if (es[0].isIntersecting && !gseen) { gseen = true; gstart(); } }, { threshold: .4 }).observe(gy);
+  gshow(0);
+
+  // ── video: plays muted when in view; chapters seek and follow along ──
+  var vid = $('#vid'), chs = [].slice.call(document.querySelectorAll('#chapters button'));
+  if (vid) {
+    new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting) { if (!reduce) vid.play().catch(function () {}); } else vid.pause();
+    }, { threshold: .35 }).observe(vid);
+    chs.forEach(function (b) { b.addEventListener('click', function () { vid.currentTime = +b.dataset.t; vid.play().catch(function () {}); }); });
+    vid.addEventListener('timeupdate', function () {
+      var t = vid.currentTime, on = 0;
+      chs.forEach(function (b, k) { if (t >= +b.dataset.t) on = k; });
+      chs.forEach(function (b, k) { b.classList.toggle('on', k === on); });
+    });
+    if (reduce) vid.setAttribute('controls', '');
+  }
+
+  // ── story: the phone shows the step you're reading ──
+  var steps = [].slice.call(document.querySelectorAll('.step')), shots = [].slice.call(document.querySelectorAll('#story-screens img'));
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var s = e.target.dataset.s;
+      steps.forEach(function (x) { x.classList.toggle('on', x === e.target); });
+      shots.forEach(function (x) { x.classList.toggle('on', x.dataset.s === s); });
+    });
+  }, { rootMargin: '-45% 0px -45% 0px' });
+  steps.forEach(function (s) { io.observe(s); });
+
+  // ── screens strip ──
+  var rail = $('#rail');
+  var by = function () { return Math.min(rail.clientWidth * .8, 900); };
+  $('#prev').addEventListener('click', function () { rail.scrollBy({ left: -by(), behavior: reduce ? 'auto' : 'smooth' }); });
+  $('#next').addEventListener('click', function () { rail.scrollBy({ left: by(), behavior: reduce ? 'auto' : 'smooth' }); });
+
+  // ── copy buttons ──
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = document.getElementById(b.dataset.copy), text = box.textContent.replace(/^Copy|^Copied/, '').trim();
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'Copied'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1800);
+      }, function () { var r = document.createRange(); r.selectNodeContents(box); var s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
