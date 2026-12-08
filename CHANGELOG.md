@@ -2,6 +2,21 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.26.1 (2026-12-08): Photo card: faster and tidier
+
+- 📸 **Straight to your photos**: Choose photo or Take photo opens the picker on the first tap. The close button is clearer.
+
+**Changes**
+
+- The Strava section has Choose photo and Take photo buttons that go straight to the photo picker or camera
+- In the editor: Choose another and Take another
+
+**Fixes**
+
+- The first tap on Photo card sometimes didn't open your photos
+- The photo card's close button was faint and off-centre
+- The photo card sheet slid under Scriptable's Close and Share buttons
+
 ## 1.26.0 (2026-12-08): Photo cards for Strava
 
 - 📸 **Your photo, your stats**: Pick or take a photo; Go2FGym puts kg lifted, time, sets and reps on top.

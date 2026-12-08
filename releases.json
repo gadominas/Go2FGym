@@ -4,6 +4,27 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.26.1",
+      "date": "2026-12-08",
+      "title": "Photo card: faster and tidier",
+      "highlights": [
+        {
+          "icon": "📸",
+          "title": "Straight to your photos",
+          "text": "Choose photo or Take photo opens the picker on the first tap. The close button is clearer."
+        }
+      ],
+      "changes": [
+        "The Strava section has Choose photo and Take photo buttons that go straight to the photo picker or camera",
+        "In the editor: Choose another and Take another"
+      ],
+      "fixes": [
+        "The first tap on Photo card sometimes didn't open your photos",
+        "The photo card's close button was faint and off-centre",
+        "The photo card sheet slid under Scriptable's Close and Share buttons"
+      ]
+    },
+    {
       "version": "1.26.0",
       "date": "2026-12-08",
       "title": "Photo cards for Strava",

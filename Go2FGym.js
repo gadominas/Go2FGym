@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.26.0';
+const VERSION = '1.26.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -1361,17 +1361,16 @@ async function handle(m) {
       await js(`HG.onUpdateDone(${ok},${J(msg)})`);
       break;
     }
-    case "photo": {   // photo card: pick or take a photo, shrink it, hand it to the page to decorate
-      const a = new Alert();
-      a.title = "Photo card";
-      a.message = "Your photo with today's stats and a joke on top.";
-      a.addAction("Choose from library");
-      a.addAction("Take a photo");
-      a.addCancelAction("Cancel");
-      const i = await a.presentSheet();
-      if (i < 0) break;
+    case "photo": {   // photo card: straight to the photo picker or camera (no sheet first: iOS can refuse to open
+      // the picker while another sheet is still closing), shrink the photo, hand it to the page to decorate
+      const pick = () => (p.src === "camera" ? Photos.fromCamera() : Photos.fromLibrary());
       let img = null;
-      try { img = i === 0 ? await Photos.fromLibrary() : await Photos.fromCamera(); } catch (e) { img = null; }   // cancelled
+      for (let attempt = 0; attempt < 2 && !img; attempt++) {
+        const t0 = Date.now();
+        try { img = await pick(); } catch (e) { img = null; }
+        if (img || Date.now() - t0 > 800) break;   // a photo, or the user took their time and cancelled
+        await new Promise((r) => Timer.schedule(700, false, r));   // refused at once: let iOS settle, try once more
+      }
       if (!img) break;
       const b64 = Data.fromJPEG(shrinkPhoto(img, 1600)).toBase64String();
       await js(`HG.photo(${J({ sid: p.sid, b64 })})`);
@@ -3878,12 +3877,12 @@ function webApp() {
         el.id = "pc";
         el.setAttribute("role", "dialog");
         el.setAttribute("aria-label", "Photo card");
-        el.innerHTML = `<div class="pc-sheet"><div class="pc-head"><b>Photo card</b><button class="pc-x" data-a="pc-close" aria-label="Close">✕</button></div>
+        el.innerHTML = `<div class="pc-sheet"><div class="pc-head"><b>Photo card</b><button class="pc-x" data-a="pc-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
           <canvas id="pc-cv" aria-label="Preview of the photo card"></canvas>
           <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
           <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
           <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
-          <button class="link small" data-a="pc-again">Use another photo</button></div>`;
+          <div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div></div>`;
         document.body.appendChild(el);
         document.body.classList.add("pc-open");
         const inp = $("#pc-cap");
@@ -4080,7 +4079,8 @@ function webApp() {
         ${post.basic ? `<p class="muted small">Add a Claude or OpenAI key in AI settings (Train tab, bottom) for AI-written posts in any tone.</p>` : `<button class="link small" data-a="st-gen" data-v="${esc(s.id)}" ${S.aiBusy ? "disabled" : ""}>Write another ${mode} version</button>`}`;
     else body = `<button class="ai-btn" data-a="st-gen" data-v="${esc(s.id)}" ${S.aiBusy ? "disabled" : ""}>✨ Write a ${mode} Strava post</button>`;
     return `<div class="strava"><p class="kicker st-k">Strava post</p>${seg}${body}
-      <button class="pc-btn" data-a="pc-pick" data-v="${esc(s.id)}"><span>📸</span><span><b>Photo card</b><small>Your photo with today's stats and a joke on top</small></span></button></div>`;
+      <div class="pc-btn"><span>📸</span><span><b>Photo card</b><small>Your photo with today's stats and a joke on top</small></span></div>
+      <div class="pc-src"><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|library">🖼 Choose photo</button><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|camera">📷 Take photo</button></div></div>`;
   }
 
   function renderTabs() {
@@ -4381,13 +4381,13 @@ function webApp() {
       else render();
     },
     "st-gen": (v) => stravaPost(v, S.stravaMode[v] || S.ai.stravaMode),
-    "pc-pick": (v) => send("photo", { sid: v }),
+    "pc-pick": (v) => { const [sid, src] = v.split("|"); send("photo", { sid, src: src || "library" }); },
     "pc-close": () => closeCard(),
     "pc-layout": (v) => { PC.layout = v; drawCard(); pcChips(); },
     "pc-fmt": (v) => { PC.fmt = v; drawCard(); pcChips(); },
     "pc-joke": () => { PC.ji = (PC.ji + 1) % PC.jokes.length; const inp = $("#pc-cap"); if (inp) inp.value = PC.jokes[PC.ji]; PC.cap = PC.jokes[PC.ji]; drawCard(); },
     "pc-save": (v) => { const b64 = cardData(); if (b64) send("photo-save", { b64, share: v === "share" }); },
-    "pc-again": () => send("photo", { sid: PC.sid }),
+    "pc-again": (v) => send("photo", { sid: PC.sid, src: v || "library" }),
     "st-copy": (v) => {
       const [id, what] = v.split("|");
       const s = S.history.sessions.find((x) => x.id === id);
@@ -4990,16 +4990,20 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .ins-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .ins-s{font-weight:700;font-size:calc(12px * var(--ts))}
 .ins-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.pc-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--line);background:var(--bg);color:var(--ink);text-align:left}
+.pc-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;color:var(--ink);text-align:left}
+.pc-src{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pc-src .chip{display:flex;justify-content:center;text-align:center;padding:10px 8px;font-weight:700}
+.pc-again{display:flex;justify-content:space-between}
 .pc-btn>span:first-child{font-size:26px}
 .pc-btn b{display:block;font-size:calc(15px * var(--ts))}
 .pc-btn small{display:block;color:var(--muted);font-size:calc(12.5px * var(--ts));margin-top:2px}
 body.pc-open{overflow:hidden}
-#pc{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#pc{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding-top:calc(var(--band,44px) + 8px)}   /* below Scriptable's own Close and Share */
 .pc-sheet{width:100%;max-width:560px;max-height:100%;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .pc-head{display:flex;align-items:center;justify-content:space-between}
 .pc-head b{font:800 calc(20px * var(--ts))/1 var(--display)}
-.pc-x{width:36px;height:36px;border-radius:18px;background:var(--surface);color:var(--ink);font-size:16px}
+.pc-x{flex:none;width:40px;height:40px;padding:0;border-radius:20px;background:color-mix(in srgb,var(--ink) 14%,transparent);display:grid;place-items:center}
+.pc-x svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round}
 #pc-cv{width:100%;height:auto;max-height:52vh;object-fit:contain;border-radius:12px;background:#000;display:block}
 .pc-opts{display:flex;flex-direction:column;gap:6px}
 .pc-opts .seg{margin:0}
