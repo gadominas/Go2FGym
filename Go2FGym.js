@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.25.0';
+const VERSION = '1.26.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -348,6 +348,17 @@ function settingsState() {
 // Bump when the disclaimer text changes materially, so users accept it again.
 const DISCLAIMER_VERSION = 2;
 
+// A photo no bigger than max pixels on its long side (camera photos are 12+ MP; the card needs ~1080).
+function shrinkPhoto(img, max) {
+  const w = img.size.width, h = img.size.height, k = Math.min(1, max / Math.max(w, h));
+  if (k >= 1) return img;
+  const dc = new DrawContext();
+  dc.size = new Size(Math.round(w * k), Math.round(h * k));
+  dc.respectScreenScale = false;
+  dc.opaque = true;
+  dc.drawImageInRect(img, new Rect(0, 0, Math.round(w * k), Math.round(h * k)));
+  return dc.getImage();
+}
 const J = (v) => JSON.stringify(v).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 
 // Your own data on this iPhone: read in loadData(), and only written once it was read, so a failed read is never saved over.
@@ -1348,6 +1359,32 @@ async function handle(m) {
         msg = String((e && e.message) || e);
       }
       await js(`HG.onUpdateDone(${ok},${J(msg)})`);
+      break;
+    }
+    case "photo": {   // photo card: pick or take a photo, shrink it, hand it to the page to decorate
+      const a = new Alert();
+      a.title = "Photo card";
+      a.message = "Your photo with today's stats and a joke on top.";
+      a.addAction("Choose from library");
+      a.addAction("Take a photo");
+      a.addCancelAction("Cancel");
+      const i = await a.presentSheet();
+      if (i < 0) break;
+      let img = null;
+      try { img = i === 0 ? await Photos.fromLibrary() : await Photos.fromCamera(); } catch (e) { img = null; }   // cancelled
+      if (!img) break;
+      const b64 = Data.fromJPEG(shrinkPhoto(img, 1600)).toBase64String();
+      await js(`HG.photo(${J({ sid: p.sid, b64 })})`);
+      break;
+    }
+    case "photo-save": {
+      try {
+        const img = Image.fromData(Data.fromBase64String(String(p.b64 || "")));
+        if (p.share) await ShareSheet.present([img]);
+        else { await Photos.save(img); await js(`HG.toast(${J("Saved to Photos")})`); }
+      } catch (e) {
+        if (!p.share) await js(`HG.toast(${J("Couldn't save the photo. Allow Scriptable to add photos in Settings › Privacy › Photos.")}, true)`);
+      }
       break;
     }
     case "copy":
@@ -3794,6 +3831,188 @@ function webApp() {
       return now > before + 0.05 ? en.name : null;
     }).filter(Boolean);
   }
+  // ------------------------------------------------ photo card: the user's photo decorated with the session's stats
+  const PC = { sid: null, img: null, layout: "bold", fmt: "45", jokes: [], ji: 0, cap: "" };
+  function cardStats(s) {
+    const v = volume(s.entries);
+    let reps = 0;
+    s.entries.forEach((en) => en.sets.forEach((x) => { if (x.r) reps += x.r; }));
+    const kg = UNIT === "lb" ? v.v * 0.4536 : v.v;
+    let i = FUN.length - 1;
+    while (i >= 0 && FUN[i][0] > kg) i--;
+    let eq = null;
+    if (i >= 0) {
+      const n = kg / FUN[i][0];
+      eq = { emoji: FUN[i][3], text: n < 1.15 ? cap(FUN[i][1]) : `${n < 10 ? n.toFixed(1).replace(/\.0$/, "") : Math.round(n)} ${FUN[i][2]}` };
+    } else if (kg > 0) eq = { emoji: FUN[0][3], text: `${Math.round((kg / FUN[0][0]) * 100)}% of ${FUN[0][1]}` };
+    const groups = sessionGroups(s).map((g) => g.label);
+    return { kg: v.v, sets: v.n, reps, ex: s.entries.length, mins: s.end ? minutesBetween(s.start, s.end) : null, eq, groups,
+      date: new Date(s.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) };
+  }
+  function cardJokes(s, st) {
+    const out = [];
+    Object.values(s.strava || {}).forEach((post) => { if (post && post.title && !post.basic) out.push(post.title); });
+    const eq = st.eq ? st.eq.text.replace(/^A |^An /, (m) => m.toLowerCase()) : "";
+    const g = st.groups.length ? st.groups.join(" + ") : "Everything";
+    out.push(
+      st.eq ? `Lifted ${eq}. The ${st.eq.emoji} did not consent.` : "Warm-up complete. The weights are nervous.",
+      `${g}: obliterated. Stairs: tomorrow's problem.`,
+      `${st.reps} reps. The neighbours think I'm moving furniture.`,
+      st.mins ? `${st.mins} minutes. ${fmtNum(Math.round(st.kg))} ${UNIT}. Zero excuses.` : `${fmtNum(Math.round(st.kg))} ${UNIT}. Zero excuses.`,
+      "My couch filed a missing person report.",
+      "Go to the f***g gym. ✔ Done.",
+      st.eq ? `Today's cardio: carrying ${eq}.` : "Today's cardio: carrying the team.",
+      "Sore today, strong tomorrow, insufferable forever.",
+    );
+    return [...new Set(out)];
+  }
+  function openCard(sid, b64) {
+    const s = S.history.sessions.find((x) => x.id === sid);
+    if (!s) return;
+    const img = new Image();
+    img.onload = () => {
+      PC.sid = sid; PC.img = img;
+      if (!$("#pc")) {
+        PC.jokes = cardJokes(s, cardStats(s)); PC.ji = 0; PC.cap = PC.jokes[0];
+        const el = document.createElement("div");
+        el.id = "pc";
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-label", "Photo card");
+        el.innerHTML = `<div class="pc-sheet"><div class="pc-head"><b>Photo card</b><button class="pc-x" data-a="pc-close" aria-label="Close">✕</button></div>
+          <canvas id="pc-cv" aria-label="Preview of the photo card"></canvas>
+          <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
+          <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
+          <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
+          <button class="link small" data-a="pc-again">Use another photo</button></div>`;
+        document.body.appendChild(el);
+        document.body.classList.add("pc-open");
+        const inp = $("#pc-cap");
+        inp.value = PC.cap;
+        inp.addEventListener("input", () => { PC.cap = inp.value; drawCard(); });
+        el.addEventListener("click", (ev) => { if (ev.target === el) closeCard(); });
+      }
+      pcChips();
+      drawCard();
+    };
+    img.src = "data:image/jpeg;base64," + b64;
+  }
+  function closeCard() {
+    const el = $("#pc");
+    if (el) el.remove();
+    document.body.classList.remove("pc-open");
+    PC.img = null;
+  }
+  function pcChips() {
+    const lay = $("#pc-lay"), fmt = $("#pc-fmt");
+    if (lay) lay.innerHTML = [["bold", "Bold"], ["poster", "Poster"], ["mini", "Minimal"]].map(([k, l]) => `<button data-a="pc-layout" data-v="${k}" aria-pressed="${PC.layout === k}">${l}</button>`).join("");
+    if (fmt) fmt.innerHTML = [["45", "4:5"], ["11", "Square"], ["orig", "Original"]].map(([k, l]) => `<button data-a="pc-fmt" data-v="${k}" aria-pressed="${PC.fmt === k}">${l}</button>`).join("");
+  }
+  function cardData() {
+    const cv = $("#pc-cv");
+    try { return cv ? cv.toDataURL("image/jpeg", 0.9).split(",")[1] : ""; } catch (e) { return ""; }
+  }
+  function drawCard() {
+    const cv = $("#pc-cv"), img = PC.img;
+    const s = S.history.sessions.find((x) => x.id === PC.sid);
+    if (!cv || !img || !s) return;
+    const W = 1080;
+    const H = PC.fmt === "45" ? 1350 : PC.fmt === "11" ? 1080 : Math.max(720, Math.min(1920, Math.round((W * img.naturalHeight) / img.naturalWidth)));
+    cv.width = W; cv.height = H;
+    const c = cv.getContext("2d");
+    const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);   // cover, centred
+    const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+    c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const st = cardStats(s);
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e04a5a";
+    const COND = '"Avenir Next Condensed","AvenirNextCondensed-Heavy","Arial Narrow",sans-serif';
+    const SANS = '-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';
+    const kgTxt = fmtNum(Math.round(st.kg));
+    const line2 = [st.mins ? `⏱ ${st.mins} min` : "", `${st.sets} sets`, `${st.reps} reps`, `${st.ex} exercises`].filter(Boolean);
+    const shadow = (on) => { c.shadowColor = on ? "rgba(0,0,0,.55)" : "transparent"; c.shadowBlur = on ? 18 : 0; c.shadowOffsetY = on ? 3 : 0; };
+    const wrap = (text, maxW, maxLines) => {
+      const words = String(text || "").split(/\s+/).filter(Boolean), lines = [];
+      let cur = "";
+      words.forEach((w) => { const t = cur ? cur + " " + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+      if (cur) lines.push(cur);
+      if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, "") + "…"; }
+      return lines;
+    };
+    const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    const brand = (x, y, align, size, color) => {
+      c.textAlign = align; c.textBaseline = "alphabetic";
+      c.font = `900 ${size}px ${COND}`;
+      const a = "GO2", b = "F", d = "GYM";
+      const wa = c.measureText(a).width, wb = c.measureText(b).width, wd = c.measureText(d).width, tot = wa + wb + wd;
+      let x0 = align === "right" ? x - tot : align === "center" ? x - tot / 2 : x;
+      c.textAlign = "left";
+      c.fillStyle = color; c.fillText(a, x0, y); c.fillStyle = "#b7e34a"; c.fillText(b, x0 + wa, y); c.fillStyle = color; c.fillText(d, x0 + wa + wb, y);
+    };
+    const pad = 64;
+    if (PC.layout === "bold") {
+      let g = c.createLinearGradient(0, H * 0.38, 0, H);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.55, "rgba(0,0,0,.62)"); g.addColorStop(1, "rgba(0,0,0,.88)");
+      c.fillStyle = g; c.fillRect(0, H * 0.38, W, H * 0.62);
+      g = c.createLinearGradient(0, 0, 0, H * 0.3);
+      g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g; c.fillRect(0, 0, W, H * 0.3);
+      c.font = `800 58px ${SANS}`; c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "top"; shadow(true);
+      wrap(PC.cap, W - pad * 2, 3).forEach((l, i) => c.fillText(l, pad, pad + i * 70));
+      shadow(false);
+      let y = H - pad;
+      brand(pad, y, "left", 44, "#fff");
+      c.font = `600 34px ${SANS}`; c.fillStyle = "rgba(255,255,255,.8)"; c.textAlign = "right"; c.fillText(st.date, W - pad, y);
+      y -= 74;
+      c.font = `700 38px ${SANS}`; c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(line2.join("   ·   "), pad, y);
+      y -= 70;
+      if (st.eq) { c.font = `800 52px ${SANS}`; c.fillStyle = "#ffd23f"; c.fillText(`= ${st.eq.text} ${st.eq.emoji}`, pad, y); y -= 78; }
+      c.font = `900 210px ${COND}`; c.fillStyle = "#fff"; shadow(true); c.fillText(kgTxt, pad, y); const kw = c.measureText(kgTxt).width; shadow(false);
+      c.font = `900 64px ${COND}`; c.fillStyle = accent; c.fillText(`${UNIT.toUpperCase()} LIFTED`, pad + kw + 22, y - 18);
+    } else if (PC.layout === "poster") {
+      c.font = `900 64px ${COND}`;
+      const lines = wrap(PC.cap.toUpperCase(), W - pad * 2, 3);
+      const bandH = pad + lines.length * 70 + 40;
+      c.fillStyle = accent; c.fillRect(0, 0, W, bandH);
+      c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "top";
+      lines.forEach((l, i) => c.fillText(l, pad, pad - 6 + i * 70));
+      const boxH = 300, by = H - boxH - pad;
+      c.fillStyle = "rgba(255,255,255,.94)"; rr(pad, by, W - pad * 2, boxH, 34); c.fill();
+      const cells = [[kgTxt, `${UNIT} lifted`], [st.mins ? String(st.mins) : String(st.ex), st.mins ? "minutes" : "exercises"], [String(st.sets), "sets"], [String(st.reps), "reps"]];
+      const cw = (W - pad * 2) / cells.length;
+      cells.forEach(([v, l], i) => {
+        const cx = pad + cw * i + cw / 2;
+        c.textAlign = "center"; c.textBaseline = "alphabetic";
+        c.fillStyle = "#14181c"; c.font = `900 ${v.length > 5 ? 76 : 92}px ${COND}`; c.fillText(v, cx, by + 150);
+        c.fillStyle = "#5a636c"; c.font = `700 30px ${SANS}`; c.fillText(l.toUpperCase(), cx, by + 198);
+      });
+      c.fillStyle = "#14181c"; c.font = `700 36px ${SANS}`; c.textAlign = "left";
+      c.fillText(st.eq ? `${st.eq.emoji}  = ${st.eq.text}` : st.date, pad + 34, by + boxH - 34);
+      brand(W - pad - 34, by + boxH - 32, "right", 40, "#14181c");
+    } else {
+      // size the box to what it holds
+      const statsTxt = line2.slice(0, 3).join(" · "), eqTxt = st.eq ? `= ${st.eq.text} ${st.eq.emoji}` : "";
+      c.font = `900 118px ${COND}`; const kw2 = c.measureText(kgTxt).width;
+      c.font = `900 44px ${COND}`; const uw = c.measureText(UNIT.toUpperCase()).width;
+      c.font = `600 32px ${SANS}`; const sw = c.measureText(statsTxt).width;
+      c.font = `700 34px ${SANS}`; const ew = eqTxt ? c.measureText(eqTxt).width : 0;
+      const bw = Math.min(W - pad * 2, Math.max(kw2 + 10 + uw, sw, ew) + 68);
+      const rows = [128, 54].concat(eqTxt ? [52] : []).concat([58]);
+      const bh = rows.reduce((a2, b2) => a2 + b2, 0) + 24, bx = pad, by2 = H - bh - pad;
+      c.fillStyle = "rgba(15,17,20,.72)"; rr(bx, by2, bw, bh, 30); c.fill();
+      c.textAlign = "left"; c.textBaseline = "alphabetic";
+      let yy = by2 + 128;
+      c.fillStyle = "#fff"; c.font = `900 118px ${COND}`; c.fillText(kgTxt, bx + 34, yy);
+      c.fillStyle = accent; c.font = `900 44px ${COND}`; c.fillText(UNIT.toUpperCase(), bx + 44 + kw2, yy - 2);
+      yy += 54; c.fillStyle = "rgba(255,255,255,.85)"; c.font = `600 32px ${SANS}`; c.fillText(statsTxt, bx + 34, yy);
+      if (eqTxt) { yy += 52; c.fillStyle = "#ffd23f"; c.font = `700 34px ${SANS}`; c.fillText(eqTxt, bx + 34, yy); }
+      brand(bx + 34, yy + 58, "left", 32, "#fff");
+      if (PC.cap) {
+        c.font = `800 46px ${SANS}`; c.textAlign = "left"; c.textBaseline = "top"; c.fillStyle = "#fff"; shadow(true);
+        wrap(PC.cap, W - pad * 2, 2).forEach((l, i) => c.fillText(l, pad, pad + i * 56));
+        shadow(false);
+      }
+    }
+  }
+
   function stravaTemplate(s) {
     const groups = sessionGroups(s).map((g) => g.label);
     const v = volume(s.entries);
@@ -3860,7 +4079,8 @@ function webApp() {
         <div class="st-actions"><button class="chip" data-a="st-copy" data-v="${esc(s.id)}|title">Copy title</button><button class="chip" data-a="st-copy" data-v="${esc(s.id)}|description">Copy description</button><button class="chip" data-a="st-copy" data-v="${esc(s.id)}|both">Copy both</button></div>
         ${post.basic ? `<p class="muted small">Add a Claude or OpenAI key in AI settings (Train tab, bottom) for AI-written posts in any tone.</p>` : `<button class="link small" data-a="st-gen" data-v="${esc(s.id)}" ${S.aiBusy ? "disabled" : ""}>Write another ${mode} version</button>`}`;
     else body = `<button class="ai-btn" data-a="st-gen" data-v="${esc(s.id)}" ${S.aiBusy ? "disabled" : ""}>✨ Write a ${mode} Strava post</button>`;
-    return `<div class="strava"><p class="kicker st-k">Strava post</p>${seg}${body}</div>`;
+    return `<div class="strava"><p class="kicker st-k">Strava post</p>${seg}${body}
+      <button class="pc-btn" data-a="pc-pick" data-v="${esc(s.id)}"><span>📸</span><span><b>Photo card</b><small>Your photo with today's stats and a joke on top</small></span></button></div>`;
   }
 
   function renderTabs() {
@@ -4161,6 +4381,13 @@ function webApp() {
       else render();
     },
     "st-gen": (v) => stravaPost(v, S.stravaMode[v] || S.ai.stravaMode),
+    "pc-pick": (v) => send("photo", { sid: v }),
+    "pc-close": () => closeCard(),
+    "pc-layout": (v) => { PC.layout = v; drawCard(); pcChips(); },
+    "pc-fmt": (v) => { PC.fmt = v; drawCard(); pcChips(); },
+    "pc-joke": () => { PC.ji = (PC.ji + 1) % PC.jokes.length; const inp = $("#pc-cap"); if (inp) inp.value = PC.jokes[PC.ji]; PC.cap = PC.jokes[PC.ji]; drawCard(); },
+    "pc-save": (v) => { const b64 = cardData(); if (b64) send("photo-save", { b64, share: v === "share" }); },
+    "pc-again": () => send("photo", { sid: PC.sid }),
     "st-copy": (v) => {
       const [id, what] = v.split("|");
       const s = S.history.sessions.find((x) => x.id === id);
@@ -4228,6 +4455,7 @@ function webApp() {
   // ------------------------------------------------ bridge for Scriptable
   window.HG = {
     drain() { const o = S.outbox; S.outbox = []; return JSON.stringify(o); },
+    photo(p) { openCard(p.sid, p.b64); },
     onImages(id, arr) { S.pending.delete(id); if (arr && arr.length) { S.imgs[id] = arr; paintImages(id); } },
     onSync(p) {
       S.sync = p;
@@ -4762,6 +4990,25 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .ins-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .ins-s{font-weight:700;font-size:calc(12px * var(--ts))}
 .ins-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pc-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--line);background:var(--bg);color:var(--ink);text-align:left}
+.pc-btn>span:first-child{font-size:26px}
+.pc-btn b{display:block;font-size:calc(15px * var(--ts))}
+.pc-btn small{display:block;color:var(--muted);font-size:calc(12.5px * var(--ts));margin-top:2px}
+body.pc-open{overflow:hidden}
+#pc{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.pc-sheet{width:100%;max-width:560px;max-height:100%;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.pc-head{display:flex;align-items:center;justify-content:space-between}
+.pc-head b{font:800 calc(20px * var(--ts))/1 var(--display)}
+.pc-x{width:36px;height:36px;border-radius:18px;background:var(--surface);color:var(--ink);font-size:16px}
+#pc-cv{width:100%;height:auto;max-height:52vh;object-fit:contain;border-radius:12px;background:#000;display:block}
+.pc-opts{display:flex;flex-direction:column;gap:6px}
+.pc-opts .seg{margin:0}
+.pc-caprow{display:flex;gap:8px}
+.pc-caprow input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 calc(15px * var(--ts)) var(--body)}
+.pc-dice{flex:none;width:46px;border-radius:12px;background:var(--surface);font-size:22px}
+.pc-btns{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
+.pc-btns button{margin:0}
+body.pc-open #toast{z-index:90}
 .ins-btns button{margin:0}
 .bal{display:grid;grid-template-columns:92px 1fr 26px 74px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .bal:first-child{border-top:0}

@@ -2,6 +2,20 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.26.0 (2026-12-08): Photo cards for Strava
+
+- 📸 **Your photo, your stats**: Pick or take a photo; Go2FGym puts kg lifted, time, sets and reps on top.
+- 🐘 **Jokes included**: What you lifted in elephants or cows, plus a joke or your AI Strava title. 🎲 for another.
+- 💾 **Save or share**: Bold, Poster or Minimal, in 4:5, square or original. Save to Photos or share it.
+
+**Changes**
+
+- Every workout's Strava section has a Photo card button: choose a photo or take one
+- The card shows kg lifted, what it equals (e.g. 1.2 African elephants 🐘), minutes, sets, reps, exercises, the date and the Go2FGym mark
+- The caption starts with your AI Strava title when there is one; 🎲 cycles through jokes, or type your own
+- Three layouts (Bold, Poster, Minimal) and three shapes (4:5, Square, Original), drawn at 1080 px wide
+- Save to Photos or Share… to send it on; large camera photos are shrunk on the phone first
+
 ## 1.25.0 (2026-11-28): Your music never stops
 
 - 🎧 **Music keeps playing**: Logging a set no longer stops Spotify, YouTube or podcasts. The app plays no audio itself.
