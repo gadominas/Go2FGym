@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.27.0';
+const VERSION = '1.27.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -2550,7 +2550,7 @@ function webApp() {
         <span class="tc-ph">${t.entries.slice(0, 4).map((en) => `<span class="tc-im" data-id="${esc(en.id)}">${imgTag(en.id, 0)}</span>`).join("")}${t.entries.length > 4 ? `<span class="tc-more">+${t.entries.length - 4}</span>` : ""}</span>
         <span class="tc-meta"><span>⏱ ${st.avg ? `${st.avg} min avg` : `~${st.est} min`}</span><span>${plural(t.entries.length, "exercise")}</span>${st.last ? `<span>${esc(relDay(st.last))}</span>` : ""}</span>
         <span class="tc-go">Start ›</span></button>
-      <button class="tc-more-btn" data-a="tpl-edit" data-v="${esc(t.id)}" aria-label="Rename or delete ${esc(t.name)}">⋯</button></div>`;
+      <button class="tc-more-btn" data-a="tpl-edit" data-v="${esc(t.id)}" aria-label="Rename or delete ${esc(t.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button></div>`;
   }
   function tplShelf() {
     if (!S.templates.length) return "";
@@ -5166,7 +5166,7 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .tcard{position:relative;flex:none;width:min(72vw,270px);scroll-snap-align:start;border-radius:20px;background:linear-gradient(145deg,var(--pc),color-mix(in srgb,var(--pc) 55%,#000));color:var(--pi);box-shadow:0 6px 18px rgba(0,0,0,.18);overflow:hidden}
 .tcard::after{content:"";position:absolute;right:-38px;top:-38px;width:130px;height:130px;border-radius:50%;border:16px solid rgba(255,255,255,.12);pointer-events:none}
 .tc-main{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;padding:14px 14px 12px;background:none;color:inherit;text-align:left}
-.tc-top{display:flex;gap:6px;align-items:center;min-height:22px;padding-right:34px}
+.tc-top{display:flex;gap:6px;align-items:center;min-height:28px;padding-right:46px}
 .tc-badge{padding:4px 9px;border-radius:999px;background:#ffd23f;color:#1a1a12;font:800 calc(11.5px * var(--ts))/1 var(--body)}
 .tc-badge.soft{background:rgba(255,255,255,.22);color:inherit}
 .tc-n{font:800 calc(12px * var(--ts))/1 var(--body);opacity:.85}
@@ -5180,7 +5180,8 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .tc-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font:600 calc(12.5px * var(--ts))/1.2 var(--body);opacity:.92}
 .tc-go{align-self:stretch;margin-top:2px;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.25);color:#fff;font:800 calc(15px * var(--ts))/1 var(--display);text-align:center}
 .pl-white .tc-go,.pl-yellow .tc-go{background:rgba(0,0,0,.78)}
-.tc-more-btn{position:absolute;top:8px;right:8px;z-index:1;width:34px;height:34px;border-radius:17px;background:rgba(0,0,0,.22);color:#fff;font:800 18px/1 var(--body)}
+.tc-more-btn{position:absolute;top:8px;right:8px;z-index:1;width:44px;height:44px;padding:0;border-radius:22px;background:rgba(0,0,0,.3);color:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
+.tc-more-btn svg{width:22px;height:22px;fill:currentColor;display:block}
 #tsheet{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:calc(var(--band,44px) + 8px)}
 .tsh{width:100%;max-width:560px;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .tsh-t{font:800 calc(20px * var(--ts))/1 var(--display)}

@@ -4,6 +4,22 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.27.1",
+      "date": "2026-12-14",
+      "title": "Easier ⋯ on workout cards",
+      "highlights": [
+        {
+          "icon": "⋯",
+          "title": "Bigger menu button",
+          "text": "The ⋯ on saved workout cards is larger, centred and easier to tap."
+        }
+      ],
+      "changes": [],
+      "fixes": [
+        "The ⋯ button on saved workout cards was small and its dots sat off-centre"
+      ]
+    },
+    {
       "version": "1.27.0",
       "date": "2026-12-14",
       "title": "Your workouts, one tap away",

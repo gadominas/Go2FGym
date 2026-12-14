@@ -2,6 +2,14 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.27.1 (2026-12-14): Easier ⋯ on workout cards
+
+- ⋯ **Bigger menu button**: The ⋯ on saved workout cards is larger, centred and easier to tap.
+
+**Fixes**
+
+- The ⋯ button on saved workout cards was small and its dots sat off-centre
+
 ## 1.27.0 (2026-12-14): Your workouts, one tap away
 
 - ★ **Save and reuse workouts**: Save any workout, now or from History, and start it again with one tap.
