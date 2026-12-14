@@ -4,6 +4,25 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.28.0",
+      "date": "2026-12-14",
+      "title": "Widget: what to train next",
+      "highlights": [
+        {
+          "icon": "🎯",
+          "title": "Train next on your widget",
+          "text": "Your widget shows which muscle groups to train next for your goal, fresh at each refresh."
+        }
+      ],
+      "changes": [
+        "Small widget: Train next (e.g. Glutes + Core) as the headline, your goal under it and the last workout in the footer",
+        "Medium and large widgets: a 🎯 Next row with why (sets this week against the goal's target); large also says what to ease off",
+        "Lock Screen widgets: Next: Glutes + Core",
+        "The widget works it out at each refresh with the same rules as Progress › Your goal, and follows a goal changed in the app"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.27.1",
       "date": "2026-12-14",
       "title": "Easier ⋯ on workout cards",

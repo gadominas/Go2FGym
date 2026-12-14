@@ -2,6 +2,17 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.28.0 (2026-12-14): Widget: what to train next
+
+- 🎯 **Train next on your widget**: Your widget shows which muscle groups to train next for your goal, fresh at each refresh.
+
+**Changes**
+
+- Small widget: Train next (e.g. Glutes + Core) as the headline, your goal under it and the last workout in the footer
+- Medium and large widgets: a 🎯 Next row with why (sets this week against the goal's target); large also says what to ease off
+- Lock Screen widgets: Next: Glutes + Core
+- The widget works it out at each refresh with the same rules as Progress › Your goal, and follows a goal changed in the app
+
 ## 1.27.1 (2026-12-14): Easier ⋯ on workout cards
 
 - ⋯ **Bigger menu button**: The ⋯ on saved workout cards is larger, centred and easier to tap.

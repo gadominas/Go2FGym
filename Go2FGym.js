@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.27.1';
+const VERSION = '1.28.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -518,17 +518,53 @@ function widgetWorkout(s, byId) {
     if (g) names.add(g[0]);
   }
   if (!names.size) (s.groups || []).forEach((k) => names.add(String(k).charAt(0).toUpperCase() + String(k).slice(1)));
+  const gsets = {};   // working sets per group, as the app counts them (first primary muscle of each exercise)
+  for (const en of s.entries || []) {
+    const pm = byId && byId[en.id] ? (byId[en.id].pm || [])[0] : null;
+    const g = pm && W_GROUPS.find(([, ms]) => ms.includes(pm));
+    if (g) gsets[g[0]] = (gsets[g[0]] || 0) + (en.sets || []).length;
+  }
   return {
     start: Date.parse(s.start),
     groups: W_GROUPS.map(([n]) => n).filter((n) => names.has(n)),
     sets: (s.entries || []).reduce((n, en) => n + (en.sets || []).length, 0),
+    gsets,
   };
+}
+// Weekly working-set targets per goal, as GOALS in the page (webApp can't share code with this side).
+const W_GOALS = {
+  run: ["Running", { glutes: 12, legs: 12, core: 10, back: 8, shoulders: 4, chest: 4, arms: 3 }],
+  sprint: ["Sprinting", { glutes: 14, legs: 14, core: 8, back: 8, shoulders: 4, chest: 4, arms: 4 }],
+  strength: ["Strength", { legs: 12, back: 12, chest: 10, glutes: 8, shoulders: 8, core: 6, arms: 6 }],
+  look: ["Aesthetics", { chest: 12, back: 12, shoulders: 12, arms: 12, legs: 8, glutes: 8, core: 8 }],
+  bb: ["Bodybuilding", { chest: 16, back: 16, shoulders: 14, arms: 14, legs: 14, glutes: 10, core: 8 }],
+};
+// Where to focus next, worked out at each widget refresh with the app's rules (Progress › Your goal): sets in the last
+// 7 days against the goal's weekly targets; groups trained in the last day are recovering and never suggested.
+function widgetFocus(list, goalKey) {
+  const [goal, target] = W_GOALS[goalKey] || W_GOALS.strength;
+  const now = Date.now(), since = now - 7 * 864e5;
+  const rows = W_GROUPS.map(([name]) => {
+    let sets = 0, last = null;
+    for (const x of list) {
+      const n = x.gsets ? x.gsets[name] || 0 : (x.groups.includes(name) ? Math.round(x.sets / Math.max(1, x.groups.length)) : 0);
+      if (!n) continue;
+      if (x.start >= since) sets += n;
+      if (last == null || x.start > last) last = x.start;
+    }
+    const t = target[name.toLowerCase()], r = sets / t, days = last == null ? null : Math.floor((now - last) / 864e5);
+    return { name, sets, t, gap: t - sets, status: r > 1.4 ? "over" : r >= 0.8 ? "ok" : r >= 0.4 ? "low" : "need", recovering: days != null && days < 1 && sets > 0 };
+  });
+  const pick = rows.filter((x) => (x.status === "need" || x.status === "low") && !x.recovering).sort((a, b) => b.gap - a.gap || b.t - a.t);
+  const fallback = rows.filter((x) => x.status !== "over").sort((a, b) => b.gap - a.gap);
+  const next = (pick.length ? pick : fallback).slice(0, 2);
+  return { goal, next, over: rows.filter((x) => x.status === "over").map((x) => x.name) };
 }
 // The widget's snapshot: the last workout and this week's (start, groups, number of sets; no weights or notes).
 function widgetSnapshot(history, byId) {
-  const monday = weekStartMs(Date.now());
+  const from = Math.min(weekStartMs(Date.now()), Date.now() - 14 * 864e5);   // this week, and two weeks for "train next"
   const desc = history.sessions.slice().sort((a, b) => b.start.localeCompare(a.start));
-  return { workouts: desc.filter((s, i) => i === 0 || Date.parse(s.start) >= monday).slice(0, 14).map((s) => widgetWorkout(s, byId)) };
+  return { goal: settings.goal || "strength", workouts: desc.filter((s, i) => i === 0 || Date.parse(s.start) >= from).slice(0, 30).map((s) => widgetWorkout(s, byId)) };
 }
 
 // Go2FGym: the last workout, then the rest of this week. Reads the snapshot the app saves; before the app has saved one
@@ -547,10 +583,27 @@ async function widgetModel() {
   f.dateFormat = "EEE";
   const rows = week.filter((x) => x !== last).map((x) => ({ text: x.groups.join(", ") || "Workout", sub: f.string(new Date(x.start)) + " · " + sets(x.sets) }));
   const fam = config.widgetFamily || "medium";
-  if (fam !== "small" && fam !== "medium" && !fam.startsWith("accessory")) {   // large: the week as dots, Monday to Sunday
+  const large = fam !== "small" && fam !== "medium" && !fam.startsWith("accessory");
+  if (large) {   // large: the week as dots, Monday to Sunday
     const trained = new Set(week.map((x) => dayStartMs(x.start)));
     const dots = Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); return trained.has(d.getTime()) ? "●" : "○"; });
     rows.unshift({ text: dots.join(" "), sub: "This week, Monday to Sunday", tone: "accent" });
+  }
+  // Where to focus next, for the goal chosen in the app
+  const fo = widgetFocus(list, settings.goal || (snap && snap.goal));   // settings first: a goal changed in the app shows at the next refresh
+  const nextTxt = fo.next.length ? fo.next.map((x) => x.name).join(" + ") : "All on track";
+  const why = fo.next.length ? fo.next.map((x) => `${x.name} ${x.sets}/${x.t}`).join(", ") + " sets this week" : "Rest, or light mobility";
+  if (large && fo.over.length) rows.unshift({ icon: "✋", text: "Ease off: " + fo.over.join(", "), sub: "Over this week's target", tone: "warn" });
+  rows.unshift({ icon: "🎯", text: "Next: " + nextTxt, sub: `${fo.goal} goal · ${why}`, tone: "accent" });
+  if (fam === "small") {   // small: where to focus is the headline; the last workout goes in the footer
+    return {
+      kicker: "Train next",
+      title: nextTxt,
+      caption: `${fo.goal} goal`,
+      rows: [],
+      footer: "Last: " + (ago <= 0 ? "today" : ago === 1 ? "yesterday" : ago + " days ago"),
+      accessory: { inline: "Next: " + nextTxt, line3: "Next: " + nextTxt },
+    };
   }
   return {
     kicker: ago <= 0 ? "Today" : ago === 1 ? "Yesterday" : ago + " days ago",
@@ -558,6 +611,7 @@ async function widgetModel() {
     caption: sets(last.sets),
     rows,
     footer: week.length + " this week",
+    accessory: { inline: "Next: " + nextTxt, line3: "Next: " + nextTxt },
   };
 }
 
@@ -1172,7 +1226,7 @@ function renderAccessory(w, fam, m) {
     const lines = [
       [[name, m.badge || m.kicker].filter(Boolean).join(' · '), 'semi', 12],
       [hero, 'bold', 15],
-      [m.empty ? '' : hasValue ? (m.footer || '') : (m.caption || m.footer || ''), 'reg', 12],
+      [m.empty ? '' : a.line3 || (hasValue ? (m.footer || '') : (m.caption || m.footer || '')), 'reg', 12],
     ];
     lines.forEach(([s, wt, size]) => { if (!s) return; const t = w.addText(s); t.font = wFont(wt, size); t.lineLimit = 1; t.minimumScaleFactor = 0.7; });
   }
