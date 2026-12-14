@@ -2,6 +2,24 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.27.0 (2026-12-14): Your workouts, one tap away
+
+- ★ **Save and reuse workouts**: Save any workout, now or from History, and start it again with one tap.
+- 🔥 **Most used first**: Cards show muscle groups, photos, average time and how often you've done each.
+- ⏱ **Restart the clock**: Built a workout but haven't started? Restart the clock with ↺ or one tap.
+
+**Changes**
+
+- ★ Save as workout on the current workout and on any past workout in History; name it as you like
+- The Train tab shows Your workouts as colourful cards, sorted by how many times you've finished each: muscle groups, exercise photos, average time from your past sessions (or an estimate), number of exercises and when you last did it
+- Starting a saved workout fills in last time's weights and reps; ★ Update saves changes back to it
+- ⋯ on a card renames or deletes it (deleting keeps your past sessions)
+- The workout clock has ↺ next to TIME (tap twice once sets are logged), and offers Start the clock now while no set is logged yet
+
+**Fixes**
+
+- The workout clock kept the time from when the workout was built, even if you started later
+
 ## 1.26.1 (2026-12-08): Photo card: faster and tidier
 
 - 📸 **Straight to your photos**: Choose photo or Take photo opens the picker on the first tap. The close button is clearer.

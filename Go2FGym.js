@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.26.1';
+const VERSION = '1.27.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -104,6 +104,7 @@ const P = {
   meta: fm.joinPath(ROOT, "library-meta.json"),
   history: fm.joinPath(ROOT, "history.json"),
   draft: fm.joinPath(ROOT, "draft.json"),
+  templates: fm.joinPath(ROOT, "saved-workouts.json"),
   consent: fm.joinPath(ROOT, "disclaimer-accepted.json"),
 };
 for (const d of [ROOT, IMG]) if (!fm.fileExists(d)) fm.createDirectory(d, true);
@@ -363,7 +364,7 @@ const J = (v) => JSON.stringify(v).replace(/\u2028/g, "\\u2028").replace(/\u2029
 
 // Your own data on this iPhone: read in loadData(), and only written once it was read, so a failed read is never saved over.
 // The exercise library (exercises.json, library-meta.json, photos) is a download, not your data: it can always be fetched again.
-const USER_FILES = [P.history, P.draft, P.consent];
+const USER_FILES = [P.history, P.draft, P.consent, P.templates];
 // A file that couldn't be read is never written this run (loadIssues). One that was read but is damaged is kept aside
 // as <name>.broken-<time>.json and started fresh (keepBroken, loadRepaired), so saving carries on.
 function readJSON(path, fallback) {
@@ -453,6 +454,7 @@ async function restoreFromBackupIfNeeded(waitMs = 10000, damaged = false) {
 let lib = [], libById = {};                         // the exercise library, built from exercises.json and your equipment
 let history = { version: 1, sessions: [] };         // your workouts
 let draft = null, meta = null, consent = null;      // the workout in progress, the library's download date, the disclaimer
+let templates = { version: 1, list: [] };           // saved workouts to start again with one tap
 // The widget passes true: it reads only the workouts, and never restores (a widget run never writes).
 async function loadData(forWidget = false) {
   loadIssues.length = 0;   // loadRepaired is kept, so a damaged settings.json (read before this) still gets its toast
@@ -466,6 +468,8 @@ async function loadData(forWidget = false) {
   }
   if (!forWidget) {
     draft = readJSON(P.draft, null);
+    const t = readJSON(P.templates, null);
+    templates = t && Array.isArray(t.list) ? t : { version: 1, list: [] };
     consent = readJSON(P.consent, null);
     meta = readJSON(P.meta, null);
     Object.assign(aiSettings, aiLoad("ai-settings", {}));
@@ -1208,6 +1212,7 @@ function clientState() {
     lib: forWeb(lib),
     history,
     draft,
+    templates: templates.list,
     ai: { hasKey: !!aiKey(), bg: aiSettings.ai, autoAnalyze: COACH.autoAnalyze, autoStrava: COACH.autoStrava, stravaMode: settings.stravaMode },
     meta,
     consent,
@@ -1398,6 +1403,14 @@ async function handle(m) {
     case "open":
       if (typeof p.url === "string" && p.url.startsWith("https://")) Safari.open(p.url);
       break;
+    case "templates":   // saved workouts: the page sends the whole list after each change
+      if (Array.isArray(p.list)) { templates = { version: 1, list: p.list.slice(0, 200) }; writeJSON(P.templates, templates); }
+      break;
+    case "sess-template": {   // a past workout saved as a template counts as its first use
+      const x = history.sessions.find((y) => y.id === p.sid);
+      if (x) { x.templateId = p.tid || undefined; saveHistory(history); }
+      break;
+    }
     case "draft":
       draft = p.session || null;
       if (draft) writeJSON(P.draft, draft);
@@ -1621,6 +1634,7 @@ function webApp() {
     tab: "train", trainView: "home", detailId: null,
     groups: new Set(), muscle: "all", eq: "all", type: "strength", q: "",
     session: BOOT.draft || null,
+    templates: Array.isArray(BOOT.templates) ? BOOT.templates : [],
     imgs: {}, pending: new Set(), queue: new Set(),
     rest: { end: 0, total: 0, beeped: true },
     openSession: null, armed: null, sync: null,
@@ -1778,6 +1792,7 @@ function webApp() {
     if (!entries.length) return toast("Enter reps for at least one set first.", true);
     const done = { id: s.id, start: s.start, end: new Date().toISOString(), groups: s.groups, entries };
     if (s.title) done.title = s.title;
+    if (s.templateId) done.templateId = s.templateId;
     S.history.sessions = S.history.sessions.filter((x) => x.id !== done.id).concat(done);
     clearTimeout(draftT);
     send("save", { session: done });
@@ -2504,6 +2519,84 @@ function webApp() {
   // "Run 1 lap around the stadium (about 400 m), then start the next set" → "Run 1 lap around the stadium"
   const shortActivity = (t) => String(t).split(/[,(.;]| then /i)[0].trim().slice(0, 48);
 
+  // ------------------------------------------------ saved workouts: start again with one tap, most used first
+  const tplById = (id) => (id ? S.templates.find((t) => t.id === id) : null);
+  const tplSessions = (t) => S.history.sessions.filter((x) => x.templateId === t.id && x.end);
+  function tplStats(t) {
+    const ss = tplSessions(t);
+    const mins = ss.map((x) => minutesBetween(x.start, x.end)).filter((m) => m > 0 && m < 300);
+    const est = Math.round(t.entries.reduce((a, en) => a + en.sets.length * (45 + (en.rest || CFG.rest || 90)), 0) / 60);
+    const last = ss.map((x) => x.start).sort().pop() || t.lastUsed || null;
+    return { uses: ss.length, avg: mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : null, est, last };
+  }
+  function tplSorted() {
+    return S.templates.map((t) => ({ t, st: tplStats(t) }))
+      .sort((a, b) => b.st.uses - a.st.uses || String(b.st.last || "").localeCompare(String(a.st.last || "")) || String(b.t.created).localeCompare(String(a.t.created)));
+  }
+  function tplGroups(t) {
+    const n = {};
+    t.entries.forEach((en) => { const g = groupOf(en.id); if (g) n[g.key] = (n[g.key] || 0) + en.sets.length; });
+    return GROUPS.filter((g) => n[g.key]).sort((a, b) => n[b.key] - n[a.key]);
+  }
+  function tplCard({ t, st }, i) {
+    const gs = tplGroups(t), main = gs[0] || GROUPS[0];
+    t.entries.slice(0, 4).forEach((en) => want(en.id));
+    const badge = i === 0 && st.uses >= 2 ? `<span class="tc-badge">🔥 Most used</span>` : st.uses ? `<span class="tc-badge soft">${st.uses}× done</span>` : `<span class="tc-badge soft">✨ New</span>`;
+    return `<div class="tcard pl-${main.plate}">
+      <button class="tc-main" data-a="tpl-start" data-v="${esc(t.id)}" aria-label="Start ${esc(t.name)}: ${esc(gs.map((g) => g.label).join(", "))}, ${plural(t.entries.length, "exercise")}">
+        <span class="tc-top">${badge}${i === 0 && st.uses >= 2 ? `<span class="tc-n">${st.uses}×</span>` : ""}</span>
+        <b class="tc-name">${esc(t.name)}</b>
+        <span class="tc-groups">${gs.slice(0, 4).map((g) => `<i class="tc-g pl-${g.plate}">${esc(g.label)}</i>`).join("")}</span>
+        <span class="tc-ph">${t.entries.slice(0, 4).map((en) => `<span class="tc-im" data-id="${esc(en.id)}">${imgTag(en.id, 0)}</span>`).join("")}${t.entries.length > 4 ? `<span class="tc-more">+${t.entries.length - 4}</span>` : ""}</span>
+        <span class="tc-meta"><span>⏱ ${st.avg ? `${st.avg} min avg` : `~${st.est} min`}</span><span>${plural(t.entries.length, "exercise")}</span>${st.last ? `<span>${esc(relDay(st.last))}</span>` : ""}</span>
+        <span class="tc-go">Start ›</span></button>
+      <button class="tc-more-btn" data-a="tpl-edit" data-v="${esc(t.id)}" aria-label="Rename or delete ${esc(t.name)}">⋯</button></div>`;
+  }
+  function tplShelf() {
+    if (!S.templates.length) return "";
+    const list = tplSorted();
+    return `<section class="tshelf"><div class="ts-head"><h2>Your workouts</h2><span class="muted small">Most used first</span></div>
+      <div class="ts-row">${list.map(tplCard).join("")}</div></section>`;
+  }
+  function tplDefaultName(entries, title) {
+    if (title) return title;
+    const n = {};
+    entries.forEach((en) => { const g = groupOf(en.id); if (g) n[g.label] = (n[g.label] || 0) + en.sets.length; });
+    const top = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 2);
+    return top.length ? `${top.join(" + ")} day` : "My workout";
+  }
+  const tplEntries = (entries) => entries.filter((en) => en.sets.length).map((en) => {
+    const keep = en.sets.filter((x) => x.r > 0);
+    const sets = (keep.length ? keep : en.sets).map((x) => ({ w: x.w == null ? null : x.w, r: x.r == null ? null : x.r }));
+    const o = { id: en.id, name: en.name, sets };
+    if (en.rest) o.rest = en.rest;
+    if (en.between) o.between = en.between;
+    if (en.note) o.note = en.note;
+    return o;
+  });
+  function saveTemplates() { send("templates", { list: S.templates }); }
+  // A small sheet to name a workout (save) or rename / delete one (edit).
+  function tplSheet(mode, ctx) {
+    closeTplSheet();
+    const t = mode === "edit" ? tplById(ctx.id) : null;
+    const name = t ? t.name : ctx.name;
+    const el = document.createElement("div");
+    el.id = "tsheet";
+    el.setAttribute("role", "dialog");
+    el.innerHTML = `<div class="tsh"><b class="tsh-t">${t ? "Edit saved workout" : "Save as workout"}</b>
+      <p class="muted small">${t ? `${plural(t.entries.length, "exercise")}. Changes to sets are saved with ★ Update in a workout started from it.` : "Start it again any time from the Train tab. The more you use it, the higher it goes."}</p>
+      <input id="tsh-name" maxlength="40" value="${esc(name)}" aria-label="Name" autocomplete="off">
+      <div class="tsh-btns"><button class="secondary" data-a="tsh-cancel">Cancel</button><button class="primary" data-a="tsh-ok">${t ? "Save" : "Save workout"}</button></div>
+      ${t ? `<button class="link danger" id="tsh-del" data-a="tsh-del">Delete this saved workout</button>` : ""}</div>`;
+    el.addEventListener("click", (ev) => { if (ev.target === el) closeTplSheet(); });
+    document.body.appendChild(el);
+    S.tsheet = { mode, ...ctx };
+    const inp = $("#tsh-name");
+    inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); A["tsh-ok"](); } });
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
+  }
+  function closeTplSheet() { const el = $("#tsheet"); if (el) el.remove(); S.tsheet = null; }
+
   function startPlan() {
     const p = S.plan;
     const groups = [];
@@ -2749,6 +2842,7 @@ function webApp() {
            <button class="clear-sel" data-a="plates-clear" aria-label="Unselect all muscle groups">✕ Clear all</button>`
         : `<p class="lead">Load one or more plates.</p>`}</div>
       ${resume}
+      ${tplShelf()}
       <div class="rack${S.groups.size ? " has-sel" : ""}">${GROUPS.map(plateHTML).join("")}</div>
       <button class="primary" data-a="browse" ${sel ? "" : "disabled"}>${sel ? `Show ${countFor(selectedMuscles())} exercises` : "Pick a muscle group"}</button>
       ${S.ai.hasKey ? `<button class="secondary ai" data-a="builder">✨ Build a workout with AI</button>` : ""}
@@ -3427,11 +3521,13 @@ function webApp() {
     let sets = 0, reps = 0, kg = 0;
     s.entries.forEach((en) => en.sets.forEach((x) => { if (x.done && x.r > 0) { sets++; reps += x.r; if (x.w) kg += x.w * x.r; } }));
     const doneEx = s.entries.filter((x) => x.completed).length;
-    return `<div class="ws ws-time"><b id="wclock">${clock(s.start)}</b><span>time</span></div>
+    const idle = !sets && Date.now() - new Date(s.start) > 3 * 60000;   // clock running, nothing logged yet
+    return `<div class="ws ws-time"><b id="wclock">${clock(s.start)}</b><span class="ws-tl">time<button class="ws-reset${S.armed === "clock" ? " armed" : ""}" data-a="clock-reset" aria-label="${S.armed === "clock" ? "Tap again to restart the clock" : "Restart the clock"}">${S.armed === "clock" ? "again" : "↺"}</button></span></div>
       <div class="ws"><b>${fmtNum(Math.round(kg))}</b><span>${UNIT} lifted</span></div>
       <div class="ws"><b>${sets}</b><span>${sets === 1 ? "set" : "sets"}</span></div>
       <div class="ws"><b>${reps}</b><span>reps</span></div>
       <div class="ws"><b>${doneEx}/${s.entries.length}</b><span>done</span></div>
+      ${idle ? `<button class="ws-nudge" data-a="clock-now">⏱ No sets yet. <b>Start the clock now</b></button>` : ""}
       ${mbarHTML(kg)}`;
   }
   function updateWStats() {
@@ -3495,6 +3591,9 @@ function webApp() {
       <p class="muted small" id="totals">Tap ✓ after each set and the green circle to complete an exercise; drag ⠿ to reorder.</p>
       ${entries}
       <button class="secondary" data-a="add-ex">＋ Add exercises</button>
+      ${s.entries.length ? (tplById(s.templateId)
+        ? `<button class="secondary tpl-save" data-a="tpl-update">★ Update “${esc(tplById(s.templateId).name)}”</button>`
+        : `<button class="secondary tpl-save" data-a="tpl-save-cur">★ Save as workout</button>`) : ""}
       <button class="primary${S.armed === "finish" ? " armed" : ""}" data-a="finish">${S.armed === "finish" ? "Tap again to save" : "Finish workout"}</button>
       <button class="link danger${S.armed === "discard" ? " armed" : ""}" data-a="discard">${S.armed === "discard" ? "Tap again to discard" : "Discard workout"}</button>`;
   }
@@ -3535,6 +3634,7 @@ function webApp() {
         ${sessionsDesc()[0] && sessionsDesc()[0].id === s.id ? nextCard(true) : ""}
         ${renderStrava(s)}
         <div class="row"><button class="link" data-a="repeat" data-v="${esc(s.id)}">Repeat this workout</button>
+        ${tplById(s.templateId) ? `<span class="muted small">★ ${esc(tplById(s.templateId).name)}</span>` : `<button class="link" data-a="tpl-save-sess" data-v="${esc(s.id)}">★ Save as workout</button>`}
         <button class="link danger${S.armed === "del" + s.id ? " armed" : ""}" data-a="del-sess" data-v="${esc(s.id)}">${S.armed === "del" + s.id ? "Tap to delete" : "Delete"}</button></div></div>` : ""}
     </section>`;
   }
@@ -4403,6 +4503,67 @@ function webApp() {
       render();
       toast("Workout deleted");
     }),
+    "clock-reset": () => arm("clock", () => { if (!S.session) return; S.session.start = new Date().toISOString(); saveDraft(); render(); toast("Clock restarted: 0:00"); }),
+    "clock-now": () => { if (!S.session) return; S.session.start = new Date().toISOString(); saveDraft(); render(); toast("Clock started. Go!"); },
+    "tpl-save-cur": () => { if (S.session && S.session.entries.length) tplSheet("save", { from: "cur", name: tplDefaultName(S.session.entries, S.session.title) }); },
+    "tpl-save-sess": (v) => { const x = S.history.sessions.find((y) => y.id === v); if (x) tplSheet("save", { from: "sess", sid: v, name: tplDefaultName(x.entries, x.title) }); },
+    "tpl-edit": (v) => { if (tplById(v)) tplSheet("edit", { id: v }); },
+    "tsh-cancel": () => closeTplSheet(),
+    "tsh-ok": () => {
+      const m = S.tsheet;
+      if (!m) return;
+      const name = ($("#tsh-name").value || "").trim().slice(0, 40) || "My workout";
+      if (m.mode === "edit") { const t = tplById(m.id); if (t) t.name = name; saveTemplates(); closeTplSheet(); render(); return toast("Saved"); }
+      const src = m.from === "cur" ? S.session : S.history.sessions.find((x) => x.id === m.sid);
+      if (!src) return closeTplSheet();
+      const t = { id: uid(), name, created: new Date().toISOString(), entries: tplEntries(src.entries) };
+      S.templates.push(t);
+      saveTemplates();
+      if (m.from === "cur") { S.session.templateId = t.id; saveDraft(); }
+      else { src.templateId = t.id; send("sess-template", { sid: src.id, tid: t.id }); }
+      closeTplSheet();
+      render();
+      toast(`★ Saved “${name}”. Find it on the Train tab.`);
+    },
+    "tsh-del": () => {
+      const m = S.tsheet;
+      if (!m) return;
+      const b = $("#tsh-del");
+      if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Tap again to delete"; return; }
+      const t = tplById(m.id);
+      S.templates = S.templates.filter((x) => x.id !== m.id);
+      saveTemplates();
+      closeTplSheet();
+      render();
+      toast(`Deleted “${t ? t.name : "workout"}”. Your past sessions stay in History.`);
+    },
+    "tpl-update": () => {
+      const t = S.session && tplById(S.session.templateId);
+      if (!t) return;
+      t.entries = tplEntries(S.session.entries);
+      saveTemplates();
+      toast(`★ “${t.name}” updated`);
+    },
+    "tpl-start": (v) => {
+      const t = tplById(v);
+      if (!t) return;
+      if (S.session && S.session.entries.length) return toast("Finish or discard the current workout first.", true);
+      // last time's weights and reps for each exercise, else what was saved
+      const lastSets = (id) => { const x = sessionsDesc().find((y) => y.entries.some((en) => en.id === id)); return x ? x.entries.find((en) => en.id === id).sets : null; };
+      const groups = tplGroups(t).map((g) => g.key);
+      S.session = {
+        id: uid(), start: new Date().toISOString(), groups, title: t.name, templateId: t.id,
+        entries: t.entries.map((en) => {
+          const prev = lastSets(en.id);
+          return { id: en.id, name: en.name, rest: en.rest, between: en.between || "", note: en.note,
+            sets: en.sets.map((x, i) => { const pv = prev && (prev[i] || prev[prev.length - 1]); return { w: pv ? pv.w : x.w, r: pv ? pv.r : x.r, done: false }; }) };
+        }),
+      };
+      saveDraft();
+      S.tab = "workout";
+      render();
+      toast(`${t.name}: let's go! The clock starts now.`);
+    },
     repeat: (v) => {
       if (S.session && S.session.entries.length) return toast("Finish or discard the current workout first.", true);
       const src = S.history.sessions.find((x) => x.id === v);
@@ -4990,6 +5151,43 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .ins-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .ins-s{font-weight:700;font-size:calc(12px * var(--ts))}
 .ins-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.ws-tl{display:inline-flex;align-items:center;gap:4px}
+.ws-reset{min-width:22px;height:20px;margin:-4px -6px -4px 0;padding:0 6px;border-radius:10px;background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);font:800 12px/20px var(--body);letter-spacing:0;text-transform:none}
+.ws-reset.armed{background:var(--accent);color:#fff!important;font-size:10.5px;text-decoration:none}
+.ws .ws-tl{display:flex;justify-content:center;align-items:center;gap:4px}
+.ws-nudge{grid-column:1/-1;width:100%;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--ink);font:500 calc(14px * var(--ts))/1.2 var(--body);text-align:left}
+.ws-nudge b{color:var(--accent)}
+.tpl-save{border-style:dashed}
+.tshelf{margin:4px 0 18px}
+.ts-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.ts-head h2{margin:0}
+.ts-row{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ts-row::-webkit-scrollbar{display:none}
+.tcard{position:relative;flex:none;width:min(72vw,270px);scroll-snap-align:start;border-radius:20px;background:linear-gradient(145deg,var(--pc),color-mix(in srgb,var(--pc) 55%,#000));color:var(--pi);box-shadow:0 6px 18px rgba(0,0,0,.18);overflow:hidden}
+.tcard::after{content:"";position:absolute;right:-38px;top:-38px;width:130px;height:130px;border-radius:50%;border:16px solid rgba(255,255,255,.12);pointer-events:none}
+.tc-main{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;padding:14px 14px 12px;background:none;color:inherit;text-align:left}
+.tc-top{display:flex;gap:6px;align-items:center;min-height:22px;padding-right:34px}
+.tc-badge{padding:4px 9px;border-radius:999px;background:#ffd23f;color:#1a1a12;font:800 calc(11.5px * var(--ts))/1 var(--body)}
+.tc-badge.soft{background:rgba(255,255,255,.22);color:inherit}
+.tc-n{font:800 calc(12px * var(--ts))/1 var(--body);opacity:.85}
+.tc-name{font:800 calc(23px * var(--ts))/1.05 var(--display);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tc-groups{display:flex;flex-wrap:wrap;gap:5px}
+.tc-g{font-style:normal;padding:3px 8px;border-radius:999px;background:var(--pc);color:var(--pi);font:700 calc(11.5px * var(--ts))/1.2 var(--body);box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
+.tc-ph{display:flex;align-items:center}
+.tc-im{position:relative;width:46px;height:46px;border-radius:23px;overflow:hidden;background:#fff;box-shadow:0 0 0 2.5px rgba(255,255,255,.9);margin-right:-8px}
+.tc-im img{width:100%;height:100%;object-fit:cover}
+.tc-more{margin-left:14px;font:800 calc(14px * var(--ts)) var(--body);opacity:.9}
+.tc-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font:600 calc(12.5px * var(--ts))/1.2 var(--body);opacity:.92}
+.tc-go{align-self:stretch;margin-top:2px;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.25);color:#fff;font:800 calc(15px * var(--ts))/1 var(--display);text-align:center}
+.pl-white .tc-go,.pl-yellow .tc-go{background:rgba(0,0,0,.78)}
+.tc-more-btn{position:absolute;top:8px;right:8px;z-index:1;width:34px;height:34px;border-radius:17px;background:rgba(0,0,0,.22);color:#fff;font:800 18px/1 var(--body)}
+#tsheet{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:calc(var(--band,44px) + 8px)}
+.tsh{width:100%;max-width:560px;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.tsh-t{font:800 calc(20px * var(--ts))/1 var(--display)}
+.tsh p{margin:0}
+#tsh-name{padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 calc(17px * var(--ts)) var(--body)}
+.tsh-btns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.tsh-btns button{margin:0}
 .pc-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;color:var(--ink);text-align:left}
 .pc-src{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .pc-src .chip{display:flex;justify-content:center;text-align:center;padding:10px 8px;font-weight:700}

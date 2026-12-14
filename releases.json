@@ -4,6 +4,38 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.27.0",
+      "date": "2026-12-14",
+      "title": "Your workouts, one tap away",
+      "highlights": [
+        {
+          "icon": "★",
+          "title": "Save and reuse workouts",
+          "text": "Save any workout, now or from History, and start it again with one tap."
+        },
+        {
+          "icon": "🔥",
+          "title": "Most used first",
+          "text": "Cards show muscle groups, photos, average time and how often you've done each."
+        },
+        {
+          "icon": "⏱",
+          "title": "Restart the clock",
+          "text": "Built a workout but haven't started? Restart the clock with ↺ or one tap."
+        }
+      ],
+      "changes": [
+        "★ Save as workout on the current workout and on any past workout in History; name it as you like",
+        "The Train tab shows Your workouts as colourful cards, sorted by how many times you've finished each: muscle groups, exercise photos, average time from your past sessions (or an estimate), number of exercises and when you last did it",
+        "Starting a saved workout fills in last time's weights and reps; ★ Update saves changes back to it",
+        "⋯ on a card renames or deletes it (deleting keeps your past sessions)",
+        "The workout clock has ↺ next to TIME (tap twice once sets are logged), and offers Start the clock now while no set is logged yet"
+      ],
+      "fixes": [
+        "The workout clock kept the time from when the workout was built, even if you started later"
+      ]
+    },
+    {
       "version": "1.26.1",
       "date": "2026-12-08",
       "title": "Photo card: faster and tidier",
