@@ -2,6 +2,20 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.35.0 (2026-12-20): Body tab
+
+- 🧍 **New Body tab**: Age, sex, height and weight give your BMI and strength per kilo. Add VO2 max, resting heart rate or body fat for sharper advice.
+- 🏃 **A path for each sport**: Pick running, cycling, swimming or 12 other sports. Each gets its own focus, key exercises, what to watch, and a one-tap workout.
+- ⚠️ **Risks**: Flags load jumps, push and pull imbalance, legs too weak for your sport, short sleep, a high resting heart rate and more.
+- ✨ **AI physique report**: Strengths, what to improve first, risks, a plan for each sport and the next 4 weeks, from your profile and workouts.
+
+**Changes**
+
+- New Body tab with your profile, sports, risks, training balance (push : pull, upper : lower), workouts and sets a week, and strength for your size with levels for squat, deadlift, bench and overhead press
+- VO2 max rated for your age and sex, BMI category, and a report-accuracy meter that says which measurement to add next
+- AI physique report (Claude or OpenAI key); it shows a note when new workouts or profile changes make it out of date
+- The profile is saved in body-profile.json and included in the iCloud backup
+
 ## 1.34.4 (2026-12-20): Compact calendar
 
 - 📅 **Compact calendar**: The History calendar is about a third shorter, so the month summary and your workouts sit higher on the screen.

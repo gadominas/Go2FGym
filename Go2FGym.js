@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.34.4';
+const VERSION = '1.35.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -105,6 +105,7 @@ const P = {
   history: fm.joinPath(ROOT, "history.json"),
   draft: fm.joinPath(ROOT, "draft.json"),
   templates: fm.joinPath(ROOT, "saved-workouts.json"),
+  body: fm.joinPath(ROOT, "body-profile.json"),
   consent: fm.joinPath(ROOT, "disclaimer-accepted.json"),
 };
 for (const d of [ROOT, IMG]) if (!fm.fileExists(d)) fm.createDirectory(d, true);
@@ -386,7 +387,7 @@ const J = (v) => JSON.stringify(v).replace(/\u2028/g, "\\u2028").replace(/\u2029
 
 // Your own data on this iPhone: read in loadData(), and only written once it was read, so a failed read is never saved over.
 // The exercise library (exercises.json, library-meta.json, photos) is a download, not your data: it can always be fetched again.
-const USER_FILES = [P.history, P.draft, P.consent, P.templates];
+const USER_FILES = [P.history, P.draft, P.consent, P.templates, P.body];
 // A file that couldn't be read is never written this run (loadIssues). One that was read but is damaged is kept aside
 // as <name>.broken-<time>.json and started fresh (keepBroken, loadRepaired), so saving carries on.
 function readJSON(path, fallback) {
@@ -477,6 +478,7 @@ let lib = [], libById = {};                         // the exercise library, bui
 let history = { version: 1, sessions: [] };         // your workouts
 let draft = null, meta = null, consent = null;      // the workout in progress, the library's download date, the disclaimer
 let templates = { version: 1, list: [] };           // saved workouts to start again with one tap
+let body = { version: 1, profile: {}, report: null }; // the Body tab: your profile and the last AI report
 // The widget passes true: it reads only the workouts, and never restores (a widget run never writes).
 async function loadData(forWidget = false) {
   loadIssues.length = 0;   // loadRepaired is kept, so a damaged settings.json (read before this) still gets its toast
@@ -492,6 +494,8 @@ async function loadData(forWidget = false) {
     draft = readJSON(P.draft, null);
     const t = readJSON(P.templates, null);
     templates = t && Array.isArray(t.list) ? t : { version: 1, list: [] };
+    const b = readJSON(P.body, null);
+    body = b && b.profile && typeof b.profile === "object" ? b : { version: 1, profile: {}, report: null };
     consent = readJSON(P.consent, null);
     meta = readJSON(P.meta, null);
     Object.assign(aiSettings, aiLoad("ai-settings", {}));
@@ -1289,6 +1293,7 @@ function clientState() {
     history,
     draft,
     templates: templates.list,
+    body,
     ai: { hasKey: !!aiKey(), bg: aiSettings.ai, autoAnalyze: COACH.autoAnalyze, autoStrava: COACH.autoStrava, stravaMode: settings.stravaMode },
     meta,
     consent,
@@ -1529,6 +1534,9 @@ async function handle(m) {
     case "templates":   // saved workouts: the page sends the whole list after each change
       if (Array.isArray(p.list)) { templates = { version: 1, list: p.list.slice(0, 200) }; writeJSON(P.templates, templates); }
       break;
+    case "body":   // the Body tab: profile and last AI report, sent whole after each change
+      if (p.body && typeof p.body.profile === "object") { body = { version: 1, profile: p.body.profile, pAt: p.body.pAt || null, report: p.body.report || null }; writeJSON(P.body, body); }
+      break;
     case "sess-template": {   // a past workout saved as a template counts as its first use
       const x = history.sessions.find((y) => y.id === p.sid);
       if (x) { x.templateId = p.tid || undefined; saveHistory(history); }
@@ -1736,6 +1744,7 @@ function webApp() {
     workout: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.8M9.5 3h5"/></svg>',
     history: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
     progress: '<svg viewBox="0 0 24 24"><path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 16V5"/></svg>',
+    body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.6" r="2.3"/><path d="M4.5 9.2l7.5 1.6 7.5-1.6M12 10.8v4.6M12 15.4l-3.2 6M12 15.4l3.2 6"/></svg>',
   };
   const CLUB_URL = "https://www.instagram.com/7amclub__/";
   // Go2FGym logo: the dumbbell on a dark tile (header mark, empty Workout tab, launch screen)
@@ -1747,6 +1756,7 @@ function webApp() {
     { key: "workout", label: "Workout" },
     { key: "history", label: "History" },
     { key: "progress", label: "Progress" },
+    { key: "body", label: "Body" },
   ];
 
   const S = {
@@ -1758,6 +1768,8 @@ function webApp() {
     groups: new Set(), muscle: "all", eq: "all", type: "strength", q: "",
     session: BOOT.draft || null,
     templates: Array.isArray(BOOT.templates) ? BOOT.templates : [],
+    body: BOOT.body && BOOT.body.profile && typeof BOOT.body.profile === "object" ? { profile: BOOT.body.profile, pAt: BOOT.body.pAt || null, report: BOOT.body.report || null } : { profile: {}, pAt: null, report: null },
+    bodyEdit: null,
     imgs: {}, pending: new Set(), queue: new Set(),
     rest: { end: 0, total: 0, beeped: true },
     openSession: null, armed: null, sync: null,
@@ -3878,6 +3890,417 @@ function webApp() {
     x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
     return x;
   }
+  // ------------------------------------------------ Body tab: profile, physique overview, risks, sport paths, AI report
+  // The profile stays in body-profile.json on this iPhone; it goes to the AI provider only when you ask for a report.
+  const SPORTS = [
+    { key: "run", icon: "🏃", label: "Running", goal: "run", groups: ["glutes", "legs", "core"], legs: true,
+      focus: "single-leg strength, glutes, calves and core for a stable, economical stride",
+      lifts: "split squats, step-ups, hip thrusts, Romanian deadlifts, calf raises, side planks",
+      watch: "Keep heavy leg days 48 hours away from long runs and intervals. Add weekly distance by about 10% at most." },
+    { key: "trail", icon: "⛰️", label: "Trail & hiking", goal: "run", groups: ["legs", "glutes", "core"], legs: true,
+      focus: "quads that cope with long downhills, strong ankles and hips",
+      lifts: "slow step-downs, lunges, single-leg deadlifts, calf raises, farmer carries",
+      watch: "Downhills hammer the knees: slow lowering (eccentric) squats and step-downs before a hilly race." },
+    { key: "sprint", icon: "⚡", label: "Sprinting", goal: "sprint", groups: ["glutes", "legs", "core"], legs: true,
+      focus: "explosive hip extension and hamstrings that can take top speed",
+      lifts: "hip thrusts, Romanian or trap-bar deadlifts, jump squats, Nordic curls, calf raises",
+      watch: "Hamstrings are the usual weak spot: eccentric hamstring work and a full warm-up every time." },
+    { key: "bike", icon: "🚴", label: "Cycling", goal: "strength", groups: ["legs", "glutes", "back", "core"], legs: false,
+      focus: "leg drive, hip strength and an upper back that holds the position for hours",
+      lifts: "squats, Bulgarian split squats, hip thrusts, rows, back extensions, planks",
+      watch: "Cycling has no impact, so bones get little load: keep some heavy or jumping work, and open up the hips and chest." },
+    { key: "swim", icon: "🏊", label: "Swimming", goal: "strength", groups: ["back", "shoulders", "core"], legs: false,
+      focus: "lats, rotator cuff and shoulder stability, and a core that keeps the body flat in the water",
+      lifts: "pull-ups or pulldowns, rows, face pulls, external rotations, planks",
+      watch: "Lots of swimming plus heavy pressing strains the shoulders: keep pulling ahead of pushing." },
+    { key: "tri", icon: "🏅", label: "Triathlon", goal: "run", groups: ["legs", "glutes", "back", "core"], legs: true,
+      focus: "durable legs for the run off the bike, and shoulders and back for the swim",
+      lifts: "split squats, hip thrusts, Romanian deadlifts, rows, pull-ups, face pulls, calf raises",
+      watch: "Three sports already load you a lot: 2 short strength sessions a week, lighter in race weeks." },
+    { key: "team", icon: "⚽", label: "Team sports", goal: "sprint", groups: ["legs", "glutes", "core"], legs: true,
+      focus: "acceleration, changes of direction and knees and ankles that hold up",
+      lifts: "split squats, lateral lunges, hip thrusts, Nordic curls, Copenhagen planks",
+      watch: "Groin and hamstring strains are common: Copenhagen planks and Nordic curls help prevent them." },
+    { key: "racket", icon: "🎾", label: "Racket sports", goal: "sprint", groups: ["shoulders", "core", "legs"], legs: true,
+      focus: "rotational power, shoulder health and quick footwork",
+      lifts: "lunges, lateral lunges, cable or band rotations, face pulls, external rotations, wrist curls",
+      watch: "It's one-sided: train the other side too, and look after the elbow and rotator cuff." },
+    { key: "ski", icon: "⛷️", label: "Skiing", goal: "strength", groups: ["legs", "glutes", "core"], legs: true,
+      focus: "quad endurance, knee stability and strong hips",
+      lifts: "wall sits, squats, lateral lunges, single-leg deadlifts, side planks",
+      watch: "Knee ligaments carry the risk: single-leg and side-to-side work in the weeks before the season." },
+    { key: "climb", icon: "🧗", label: "Climbing", goal: "strength", groups: ["back", "arms", "core", "shoulders"], legs: false,
+      focus: "pulling strength and grip, and enough pushing to balance it",
+      lifts: "pull-ups, rows, dead hangs, push-ups, overhead press, reverse wrist curls",
+      watch: "Climbing is all pulling: add pushing and external rotation to protect shoulders and elbows." },
+    { key: "fight", icon: "🥊", label: "Martial arts", goal: "sprint", groups: ["core", "shoulders", "legs", "back"], legs: true,
+      focus: "rotational power, neck and shoulder resilience, and conditioning",
+      lifts: "deadlifts, cable chops, push presses, rows, neck work, farmer carries",
+      watch: "Keep heavy lifting away from hard sparring days." },
+    { key: "row", icon: "🚣", label: "Rowing", goal: "strength", groups: ["back", "legs", "glutes", "core"], legs: true,
+      focus: "leg drive, posterior chain and a lower back that can take the volume",
+      lifts: "deadlifts, squats, rows, back extensions, planks",
+      watch: "The lower back takes the load: brace well and add deadlift volume slowly." },
+    { key: "lift", icon: "🏋️", label: "Strength sports", goal: "strength", groups: ["legs", "back", "chest"], legs: true,
+      focus: "the big lifts, built with heavy, low-rep sets and enough recovery",
+      lifts: "squats, deadlifts, bench press, overhead press, rows",
+      watch: "Lower back and shoulders: progress weight in small steps and keep form tight near the top end." },
+    { key: "bb", icon: "🏆", label: "Bodybuilding", goal: "bb", groups: ["chest", "back", "shoulders", "arms"], legs: false,
+      focus: "muscle and symmetry, every group 10–20 hard sets a week",
+      lifts: "presses, rows, pulldowns, side raises, curls, extensions, squats, leg curls",
+      watch: "Lagging groups and joints: rotate angles and don't let one muscle run far ahead." },
+    { key: "gen", icon: "❤️", label: "General fitness", goal: "look", groups: ["legs", "back", "chest", "core"], legs: true,
+      focus: "all-round strength, posture and staying injury-free",
+      lifts: "squats, deadlifts, push-ups, rows, overhead press, planks",
+      watch: "Balance: every big muscle group at least twice a week, and some cardio." },
+  ];
+  const sportOf = (k) => SPORTS.find((x) => x.key === k);
+  // Field: [label, unit, min, max, how much it sharpens the report, why it helps]
+  const BF = {
+    age: ["Age", "years", 12, 100, 14, "Recovery, VO2 max norms and safe intensity all change with age."],
+    height: ["Height", "cm", 120, 230, 8, "With weight, gives BMI and strength relative to your size."],
+    weight: ["Weight", UNIT, 30, 300, 14, "Turns your lifts into strength per kilo of bodyweight."],
+    vo2: ["VO2 max", "ml/kg/min", 15, 90, 10, "Your aerobic level: the key number for running and endurance advice. Garmin: Performance stats › VO2 max."],
+    rhr: ["Resting heart rate", "bpm", 30, 130, 6, "Fitness and recovery signal; Garmin shows it daily."],
+    maxHr: ["Max heart rate", "bpm", 120, 230, 3, "Sets your heart-rate zones for cardio advice."],
+    bodyFat: ["Body fat", "%", 3, 60, 8, "Tells muscle from fat, which BMI can't."],
+    waist: ["Waist", "cm", 50, 180, 4, "A simple health marker that works when BMI misleads."],
+    sleep: ["Sleep", "h a night", 3, 12, 4, "Recovery: short sleep changes how hard you should train."],
+    years: ["Years lifting", "years", 0, 60, 5, "Beginners and veterans progress very differently."],
+    days: ["Training days", "a week", 1, 7, 4, "How many sessions the plan can use."],
+  };
+  const LBS = UNIT === "lb";
+  const bodyP = () => S.body.profile || (S.body.profile = {});
+  const wKg = (p) => (p.weight ? (LBS ? p.weight * 0.45359237 : p.weight) : null);
+  function bmiOf(p) {
+    const kg = wKg(p);
+    if (!kg || !p.height) return null;
+    const v = kg / Math.pow(p.height / 100, 2);
+    const cat = v < 18.5 ? ["Underweight", "warn"] : v < 25 ? ["Healthy range", "good"] : v < 30 ? ["Overweight", "warn"] : ["Obese range", "bad"];
+    return { v, cat: cat[0], tone: cat[1] };
+  }
+  // VO2 max, approximate ratings from common fitness norms (ml/kg/min): poor < a, fair < b, good < c, excellent < d, superior ≥ d
+  const VO2N = { m: [[30, 38, 42, 46, 51], [40, 36, 40, 44, 48], [50, 34, 38, 42, 46], [60, 31, 35, 39, 43], [200, 28, 32, 36, 40]],
+                 f: [[30, 32, 36, 40, 44], [40, 30, 34, 38, 42], [50, 28, 32, 36, 40], [60, 25, 29, 33, 37], [200, 23, 27, 31, 35]] };
+  function vo2Of(p) {
+    if (!p.vo2) return null;
+    if (!p.age || !VO2N[p.sex]) return { v: p.vo2, cat: "", tone: "" };
+    const row = VO2N[p.sex].find((r) => p.age < r[0]);
+    const i = row.slice(1).findIndex((t) => p.vo2 < t);
+    const cat = ["Poor", "Fair", "Good", "Excellent", "Superior"][i < 0 ? 4 : i];
+    return { v: p.vo2, cat: `${cat} for your age`, tone: i < 0 || i >= 2 ? "good" : i === 1 ? "warn" : "bad" };
+  }
+  // Strength standards for the barbell lifts, as multiples of bodyweight (novice / intermediate / advanced)
+  const LIFTS = [
+    { key: "squat", label: "Squat", re: /squat/i, not: /jump|sissy|wall|pistol|air/i, std: /^barbell (full |back )?squat/i, m: [0.75, 1.25, 1.75], f: [0.5, 1, 1.4] },
+    { key: "dead", label: "Deadlift", re: /deadlift/i, not: /^$/, std: /^barbell deadlift/i, m: [1, 1.5, 2], f: [0.75, 1.25, 1.6] },
+    { key: "bench", label: "Bench press", re: /bench press/i, not: /^$/, std: /^barbell bench press/i, m: [0.5, 1, 1.5], f: [0.3, 0.6, 0.9] },
+    { key: "ohp", label: "Overhead press", re: /(shoulder|overhead|military) press|push press/i, not: /machine/i, std: /^(barbell (shoulder|overhead) press|standing military press|military press)/i, m: [0.4, 0.65, 0.9], f: [0.25, 0.45, 0.65] },
+    { key: "row", label: "Row", re: /\brow\b/i, not: /upright/i, std: null },
+    { key: "pull", label: "Pull-up / pulldown", re: /pull-?up|chin-?up|pulldown/i, not: /^$/, std: null },
+  ];
+  function bodyStats() {
+    const p = bodyP(), ss = S.history.sessions, now = Date.now(), D = 864e5;
+    const within = (s, a, b) => { const t = now - Date.parse(s.start); return t >= a * D && t < b * D; };
+    const setsBy = (a, b) => {
+      const o = Object.fromEntries(GROUP_KEYS.map((k) => [k, 0]));
+      ss.filter((s) => within(s, a, b)).forEach((s) => s.entries.forEach((en) => { const g = groupOf(en.id); if (g) o[g.key] += en.sets.length; }));
+      return o;
+    };
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const w28 = setsBy(0, 28), w7 = setsBy(0, 7), prev = setsBy(7, 35);
+    const n28 = ss.filter((s) => within(s, 0, 28)).length, n7 = ss.filter((s) => within(s, 0, 7)).length;
+    const acute = sum(w7), chronic = sum(prev) / 4;
+    const push = w28.chest + w28.shoulders, pull = w28.back;
+    const upper = w28.chest + w28.back + w28.shoulders + w28.arms, lower = w28.legs + w28.glutes;
+    const last = sessionsDesc()[0];
+    const daysOff = last ? Math.floor((now - Date.parse(last.start)) / D) : null;
+    const lastBy = {};
+    ss.forEach((s) => s.entries.forEach((en) => { const g = groupOf(en.id); if (g && (!lastBy[g.key] || s.start > lastBy[g.key])) lastBy[g.key] = s.start; }));
+    const since = (k) => (lastBy[k] ? Math.floor((now - Date.parse(lastBy[k])) / D) : null);
+    // best estimated max per lift pattern, last 120 days
+    const bw = p.weight || null;
+    const lifts = LIFTS.map((L) => {
+      let best = null;
+      ss.filter((s) => within(s, 0, 120)).forEach((s) => s.entries.forEach((en) => {
+        if (!L.re.test(en.name) || L.not.test(en.name) || !en.sets.length) return;
+        const wt = en.sets.some((x) => x.w);
+        const v = Math.max(...en.sets.map(e1rm));
+        const cand = { name: en.name, id: en.id, v, weighted: wt, db: /dumbbell/i.test(en.name), std: !!(L.std && L.std.test(en.name)) };
+        if (!best || (cand.weighted && !best.weighted) || (cand.weighted === best.weighted && (cand.std && !best.std || cand.std === best.std && v > best.v))) best = cand;
+      }));
+      if (!best) return null;
+      const x = best.weighted && bw ? best.v / bw : null;
+      let level = null;
+      if (x != null && best.std && (p.sex === "m" || p.sex === "f")) {
+        const t = L[p.sex];
+        level = ["Beginner", "Novice", "Intermediate", "Advanced"][t.filter((q) => x >= q).length];
+      }
+      return { L, ...best, x, level };
+    }).filter(Boolean);
+    const durs = ss.filter((s) => within(s, 0, 56) && s.end).map((s) => minutesBetween(s.start, s.end));
+    return {
+      w28, w7, n28, n7, acute, chronic, acwr: chronic >= 6 ? acute / chronic : null,
+      push, pull, upper, lower, daysOff, since, lifts, total: ss.length,
+      perWeek: n28 / 4, setsWeek: sum(w28) / 4,
+      minutes: durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null,
+    };
+  }
+  const bodySports = () => (S.body.profile.sports || []).filter((x) => sportOf(x.k));
+  function bodyRisks(st) {
+    const p = bodyP(), out = [];
+    const add = (lvl, title, text) => out.push({ lvl, title, text });
+    const sp = bodySports();
+    if (st.acwr && st.acwr > 1.5) add("med", "Training load jumped",
+      `${plural(st.acute, "set")} in the last 7 days, about ${(Math.round(st.acwr * 10) / 10).toLocaleString()}× your usual week. Big jumps are when strains happen; keep next week nearer ${Math.round(st.chronic * 1.2)} sets.`);
+    if (st.n7 >= 6) add("med", "Hardly any rest days", `${plural(st.n7, "workout")} in 7 days. Muscles grow and tendons adapt on rest days; take at least one or two a week.`);
+    if (st.push >= 16 && st.push > 1.6 * Math.max(1, st.pull)) add("med", "Much more pushing than pulling",
+      `${st.push} chest and shoulder sets against ${st.pull} back sets in 4 weeks. Lots of pressing with little rowing is linked to shoulder pain and rounded posture; add rows, pulldowns and face pulls.`);
+    const legWk = (st.w28.legs + st.w28.glutes) / 4;
+    const legSport = sp.map((x) => sportOf(x.k)).find((x) => x.legs && ["run", "trail", "sprint", "tri", "team"].includes(x.key));
+    if (legSport && st.n28 >= 2 && legWk < 6) add("high", `Legs under-trained for ${legSport.label.toLowerCase()}`,
+      `About ${Math.round(legWk)} leg and glute sets a week. Strength work cuts running injuries (knees, Achilles, calves); aim for 8–12 sets a week, split over two sessions.`);
+    else if (st.n28 >= 4 && st.upper > 3 * Math.max(1, st.lower)) add("med", "Upper body far ahead of legs",
+      `${st.upper} upper-body sets against ${st.lower} for legs and glutes in 4 weeks. Legs carry you, and skipping them shows in strength and balance.`);
+    const core = st.since("core");
+    if (st.n28 >= 4 && (core == null || core > 21)) add("low", "Core skipped", core == null ? "No core work logged yet. A stable trunk protects the lower back in every lift and sport." : `No core work for ${core} days. A stable trunk protects the lower back in every lift and sport.`);
+    const over = st.n28 ? muscleInsights().rows.filter((r) => r.status === "over").map((r) => r.g.label) : [];
+    if (over.length) add("low", `${over.join(" and ")} above target this week`, "More sets than your goal needs. Fine once in a while; if it keeps happening, give those muscles more rest.");
+    const bmi = bmiOf(p);
+    if (bmi && bmi.v >= 30) add("med", "BMI in the obese range", `BMI ${bmi.v.toFixed(1)}. If you carry a lot of muscle, BMI overstates fat, so body fat or waist tells more. If not, joint-friendly cardio and steady strength work help most.`);
+    else if (bmi && bmi.v < 18.5) add("med", "BMI below the healthy range", `BMI ${bmi.v.toFixed(1)}. Eat enough, protein especially, to support training and recovery.`);
+    if (p.waist && ((p.sex === "m" && p.waist >= 102) || (p.sex === "f" && p.waist >= 88))) add("med", "Large waist", `${p.waist} cm is above the usual health cut-off. It's linked to heart and metabolic risk; worth discussing with a doctor.`);
+    if (p.rhr && p.rhr >= 90) add("high", "High resting heart rate", `${p.rhr} bpm at rest is high. Check it with a doctor before hard training.`);
+    if (p.sleep && p.sleep < 6) add("med", "Short sleep", `About ${p.sleep} hours a night. Recovery suffers below 7; keep the hardest sessions for well-rested days.`);
+    if (p.age >= 50 && st.n28 >= 2 && legWk < 4) add("med", "Legs and bones need load after 50", "Muscle and bone are lost faster with age; heavy-ish leg work twice a week is the best defence.");
+    const hrs = sp.reduce((a, x) => a + (+x.h || 0), 0);
+    if (hrs + st.perWeek * ((st.minutes || 50) / 60) > 14) add("low", "Big total training week", `About ${Math.round(hrs + st.perWeek * ((st.minutes || 50) / 60))} hours a week across your sports and the gym. Plan an easier week every 3–5 weeks.`);
+    if (st.daysOff != null && st.daysOff >= 14) add("low", "Coming back after a break", `Last workout ${st.daysOff} days ago. Start around 70% of your old weights and build back over two weeks.`);
+    if (p.injuries) add("low", "Injury or limit noted", `"${p.injuries}". Check exercises that load it with a physio; the AI report works around it.`);
+    const rank = { high: 0, med: 1, low: 2 };
+    return out.sort((a, b) => rank[a.lvl] - rank[b.lvl]);
+  }
+  function bodyAccuracy(st) {
+    const p = bodyP();
+    const has = (k) => p[k] != null && p[k] !== "";
+    let got = 0, all = 0;
+    const missing = [];
+    Object.entries(BF).forEach(([k, f]) => { all += f[4]; if (has(k)) got += f[4]; else missing.push({ k, label: f[0], why: f[5], w: f[4] }); });
+    all += 10; if (p.sex === "m" || p.sex === "f") got += 10; else missing.push({ k: "sex", label: "Sex", why: "Strength and VO2 max norms differ for men and women.", w: 10 });
+    all += 8; if (bodySports().length) got += 8; else missing.push({ k: "sports", label: "Your sports", why: "Each sport gets its own path.", w: 8 });
+    all += 20; got += 20 * Math.min(1, st.total / 12);
+    return { pct: Math.round((100 * got) / all), missing: missing.sort((a, b) => b.w - a.w) };
+  }
+  const bodyBasics = () => { const p = bodyP(); return p.age && p.height && p.weight && (p.sex === "m" || p.sex === "f"); };
+  function saveBody() { send("body", { body: S.body }); }
+  function flushBody() {   // a field still being typed in counts before a tap re-renders the page
+    const a = document.activeElement;
+    if (a && a.dataset && a.dataset.bf) bodySet(a.dataset.bf, a.value);
+  }
+  function bodySet(k, raw) {
+    const p = bodyP();
+    if (k === "injuries" || k === "event") { p[k] = String(raw || "").trim().slice(0, 200) || undefined; }
+    else if (k.startsWith("h:")) {
+      const x = (p.sports || []).find((y) => y.k === k.slice(2));
+      const n = num(raw);
+      if (x) x.h = n == null ? undefined : Math.max(0, Math.min(40, Math.round(n * 2) / 2));
+    } else if (BF[k]) {
+      const n = num(raw), f = BF[k];
+      if (n == null) delete p[k];
+      else if (n < f[2] || n > f[3]) { toast(`${f[0]} should be between ${f[2]} and ${f[3]} ${f[1]}.`, true); return false; }
+      else p[k] = ["age", "rhr", "maxHr", "days", "height", "waist"].includes(k) ? Math.round(n) : Math.round(n * 10) / 10;
+    } else return false;
+    S.body.pAt = new Date().toISOString();
+    saveBody();
+    const b = $("#bf-bmi"), m = bmiOf(p);
+    if (b) b.textContent = m ? `BMI ${m.v.toFixed(1)}, ${m.cat.toLowerCase()}` : "";
+    return true;
+  }
+
+  const BODY_INSTRUCTIONS = [
+    "You are an experienced strength and conditioning coach writing a physique and training report for one person who trains at home with this app.",
+    "Base everything on their profile, the sports they do and their logged training. Be specific: name muscle groups, exercises, sets, reps and weeks, and use their numbers.",
+    "Give one sport_paths entry for each sport in sport_profiles, using the sport's name exactly as given; if the list is empty, give one path for their app goal. Each sport needs different priorities, volume and timing around its sessions (for example no heavy legs the day before a long run).",
+    "risks: only real ones that the data supports (imbalances, load jumps, recovery, age, BMI, waist, resting heart rate, injuries they mention). This is not a diagnosis; when something needs a doctor or physio, say so plainly. Don't repeat app_flags word for word, but you may confirm or refine them.",
+    "BMI and VO2 max ratings are rough; say when body fat or waist would tell more. more_data: up to 3 measurements that would improve the next report most, and why.",
+    "Plain, friendly English, short sentences, no markdown. Weights in the unit given.",
+  ].join(" ");
+  const BODY_SCHEMA = {
+    type: "object",
+    properties: {
+      headline: { type: "string", description: "one-line verdict, under 90 characters" },
+      overview: { type: "string", description: "2–4 sentences on overall physique, strength, conditioning and training" },
+      areas: { type: "array", description: "3–6 areas such as upper body strength, lower body, core, conditioning, balance, consistency", items: { type: "object", properties: { area: { type: "string" }, status: { type: "string", enum: ["strong", "ok", "weak"] }, note: { type: "string" } }, required: ["area", "status", "note"] } },
+      improvements: { type: "array", description: "3–5, most important first", items: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" }, priority: { type: "string", enum: ["high", "medium", "low"] } }, required: ["title", "detail", "priority"] } },
+      risks: { type: "array", description: "0–4", items: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" }, level: { type: "string", enum: ["high", "medium", "low"] } }, required: ["title", "detail", "level"] } },
+      sport_paths: { type: "array", items: { type: "object", properties: {
+        sport: { type: "string" }, priority: { type: "string", description: "what matters most for this sport right now" },
+        weekly: { type: "string", description: "how to fit strength around this sport in a week" },
+        key_exercises: { type: "array", items: { type: "string" } }, avoid: { type: "string" } }, required: ["sport", "priority", "weekly", "key_exercises", "avoid"] } },
+      next_4_weeks: { type: "string", description: "a concrete 4-week focus, 2–4 sentences" },
+      more_data: { type: "array", items: { type: "object", properties: { param: { type: "string" }, why: { type: "string" } }, required: ["param", "why"] } },
+    },
+    required: ["headline", "overview", "areas", "improvements", "risks", "sport_paths", "next_4_weeks", "more_data"],
+  };
+  function bodyInput() {
+    const p = bodyP(), st = bodyStats(), bmi = bmiOf(p), vo2 = vo2Of(p);
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const thisWeek = weekStart(new Date());
+    const weekly = Array.from({ length: 12 }, (_, i) => {
+      const a = new Date(thisWeek); a.setDate(a.getDate() - 7 * (11 - i));
+      const b = new Date(a); b.setDate(b.getDate() + 7);
+      return S.history.sessions.filter((s) => new Date(s.start) >= a && new Date(s.start) < b).reduce((n, s) => n + s.entries.reduce((m, en) => m + en.sets.length, 0), 0);
+    });
+    const first = [...S.history.sessions].sort((a, b) => a.start.localeCompare(b.start))[0];
+    return {
+      today: isoDay(new Date()),
+      profile: {
+        age: p.age, sex: p.sex === "m" ? "male" : p.sex === "f" ? "female" : "not given", height_cm: p.height,
+        weight: p.weight ? `${p.weight} ${UNIT}` : null, bmi: bmi ? r1(bmi.v) : null,
+        body_fat_pct: p.bodyFat, waist_cm: p.waist, vo2max: p.vo2, vo2max_rating: vo2 && vo2.cat ? vo2.cat : null,
+        resting_hr: p.rhr, max_hr: p.maxHr, sleep_hours: p.sleep, lifting_years: p.years, training_days_per_week: p.days,
+        injuries_or_limits: p.injuries || "none mentioned", event_or_target: p.event || null,
+      },
+      sport_profiles: bodySports().map((x) => ({ sport: sportOf(x.k).label, hours_per_week: x.h ?? null })),
+      app_goal: goalInput(),
+      training: {
+        workouts_logged: st.total, first_workout: first ? isoDay(first.start) : null,
+        workouts_last_4_weeks: st.n28, avg_session_minutes: st.minutes,
+        avg_sets_per_week_by_group_last_4_weeks: Object.fromEntries(Object.entries(st.w28).map(([k, v]) => [k, r1(v / 4)])),
+        sets_last_7_days_by_group: st.w7, days_since_trained_by_group: Object.fromEntries(GROUP_KEYS.map((k) => [k, st.since(k)])),
+        push_to_pull_sets_4_weeks: `${st.push}:${st.pull}`, upper_to_lower_sets_4_weeks: `${st.upper}:${st.lower}`,
+        load_last_7_days_vs_usual_week: st.acwr ? r1(st.acwr) : null, total_sets_per_week_last_12_weeks: weekly,
+        key_lifts: st.lifts.map((l) => ({ exercise: l.name, best: l.weighted ? `${r1(l.v)} ${UNIT} est. 1RM${l.db ? " per dumbbell" : ""}` : `${Math.round(l.v)} reps`, x_bodyweight: l.x ? Math.round(l.x * 100) / 100 : null, level: l.level })),
+      },
+      app_flags: bodyRisks(st).map((r) => r.title),
+      equipment: libEquipment().map((q) => EQ_LABEL[q] || q),
+    };
+  }
+  async function bodyReport() {
+    if (!S.ai.hasKey) return toast("Add a Claude or OpenAI key in AI settings to get the AI report.", true);
+    if (!bodyBasics()) { S.bodyEdit = true; render(); return toast("Add your age, sex, height and weight first; the report needs them.", true); }
+    S.aiBusy = "body";
+    render();
+    const res = await aiCall("body_report", BODY_INSTRUCTIONS, bodyInput(), BODY_SCHEMA);
+    S.aiBusy = null;
+    if (res) {
+      const str = (v, n = 400) => String(v || "").slice(0, n);
+      const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
+      const lv = (v, ok, d) => (ok.includes(v) ? v : d);
+      S.body.report = {
+        at: new Date().toISOString(), by: res._by || "", n: S.history.sessions.length,
+        headline: str(res.headline, 140), overview: str(res.overview, 900),
+        areas: arr(res.areas, 6).map((x) => ({ area: str(x.area, 60), status: lv(x.status, ["strong", "ok", "weak"], "ok"), note: str(x.note, 240) })),
+        improvements: arr(res.improvements, 5).map((x) => ({ title: str(x.title, 90), detail: str(x.detail), priority: lv(x.priority, ["high", "medium", "low"], "medium") })),
+        risks: arr(res.risks, 4).map((x) => ({ title: str(x.title, 90), detail: str(x.detail), level: lv(x.level, ["high", "medium", "low"], "medium") })),
+        paths: arr(res.sport_paths, 8).map((x) => ({ sport: str(x.sport, 60), priority: str(x.priority), weekly: str(x.weekly), lifts: arr(x.key_exercises, 8).map((e) => str(e, 60)), avoid: str(x.avoid, 300) })),
+        next4: str(res.next_4_weeks, 700),
+        more: arr(res.more_data, 3).map((x) => ({ param: str(x.param, 50), why: str(x.why, 200) })),
+      };
+      saveBody();
+    }
+    render();
+  }
+  function buildForSport(k) {
+    const sp = sportOf(k);
+    if (!sp) return;
+    const inj = bodyP().injuries;
+    buildNextNow(false, { groups: sp.groups.slice(0, 3), intensity: goalOf(sp.goal).intensity, why: `your ${sp.label.toLowerCase()}`,
+      note: `Strength work for ${sp.label}: ${sp.focus}. Good choices: ${sp.lifts}.${inj ? ` Work around: ${inj}.` : ""}`.slice(0, 300) });
+  }
+
+  function bodyForm() {
+    const p = bodyP();
+    const field = (k, wide) => {
+      const f = BF[k];
+      const v = p[k] == null ? "" : p[k];
+      return `<label class="bf${wide ? " wide" : ""}"><span>${f[0]} <small>${esc(f[1])}</small></span>
+        <input data-bf="${k}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(String(v))}" placeholder="${k === "vo2" ? "e.g. 48" : k === "rhr" ? "e.g. 55" : ""}"></label>`;
+    };
+    const m = bmiOf(p);
+    const sp = bodySports();
+    return `<div class="bform">
+        ${field("age")}<div class="bf"><span>Sex <small>for fitness norms</small></span><div class="bseg" role="group" aria-label="Sex">
+          <button data-a="body-sex" data-v="m" aria-pressed="${p.sex === "m"}">Male</button><button data-a="body-sex" data-v="f" aria-pressed="${p.sex === "f"}">Female</button></div></div>
+        ${field("height")}${field("weight")}
+        <p class="bf-note wide" id="bf-bmi">${m ? `BMI ${m.v.toFixed(1)}, ${m.cat.toLowerCase()}` : ""}</p>
+        <h3 class="wide">For sharper reports <small>optional</small></h3>
+        ${field("vo2")}${field("rhr")}${field("bodyFat")}${field("waist")}${field("maxHr")}${field("sleep")}${field("years")}${field("days")}
+        <p class="bf-note wide">VO2 max and resting heart rate: Garmin Connect › Performance stats, or Apple Health › Heart.</p>
+        ${sp.length ? `<h3 class="wide">Hours a week per sport</h3>${sp.map((x) => { const s = sportOf(x.k);
+          return `<label class="bf"><span>${s.icon} ${esc(s.label)} <small>h</small></span><input data-bf="h:${x.k}" type="text" inputmode="decimal" value="${x.h == null ? "" : x.h}"></label>`; }).join("")}` : ""}
+        <label class="bf wide"><span>Event or target <small>optional</small></span><input data-bf="event" type="text" maxlength="200" value="${esc(p.event || "")}" placeholder="e.g. Half marathon in May, under 1:45"></label>
+        <label class="bf wide"><span>Injuries or limits <small>optional</small></span><input data-bf="injuries" type="text" maxlength="200" value="${esc(p.injuries || "")}" placeholder="e.g. Left knee: no deep lunges"></label>
+      </div>
+      <button class="hbtn bf-done" data-a="body-edit">Done</button>`;
+  }
+  function renderBody() {
+    const p = bodyP(), st = bodyStats(), R = S.body.report;
+    const busy = S.aiBusy === "body";
+    if (S.bodyEdit == null && !bodyBasics()) S.bodyEdit = true;   // an empty profile opens the form, and it stays open until Done
+    const editing = S.bodyEdit === true;
+    const head = `<header class="bar"><h1 class="title">Body</h1><button class="hbtn${busy ? " busy" : ""}" data-a="body-ai" ${busy ? "disabled" : ""}>${busy ? "Thinking…" : R ? "✨ New report" : "✨ AI report"}</button></header>`;
+    const bmi = bmiOf(p), vo2 = vo2Of(p), acc = bodyAccuracy(st);
+    const tile = (k, v, s, tone) => `<div class="btile"><span class="k">${k}</span><b class="v">${v}</b>${s ? `<span class="s ${tone || ""}">${s}</span>` : ""}</div>`;
+    const sumLine = [p.age ? `${p.age} y` : "", p.sex === "m" ? "Male" : p.sex === "f" ? "Female" : "", p.height ? `${p.height} cm` : "", p.weight ? `${fmtNum(p.weight)} ${UNIT}` : ""].filter(Boolean).join(" · ");
+    const profile = editing
+      ? `<section class="bcard"><h2>About you</h2><p class="muted small">Used for BMI, strength per kilo, fitness norms and the AI report. Stays on this iPhone.</p>${bodyForm()}</section>`
+      : `<section class="bcard"><div class="bsum"><div><span class="ins-k">About you</span><b>${esc(sumLine || "Not filled in")}</b></div><button class="chip" data-a="body-edit">Edit</button></div>
+          <div class="btiles">
+            ${tile("BMI", bmi ? bmi.v.toFixed(1) : "–", bmi ? bmi.cat : "Add height and weight", bmi ? bmi.tone : "")}
+            ${tile("VO2 max", vo2 ? fmtNum(vo2.v) : "–", vo2 ? vo2.cat || "Add age and sex to rate it" : "Add it for cardio advice", vo2 ? vo2.tone : "")}
+            ${p.rhr ? tile("Resting HR", `${p.rhr}`, p.rhr < 60 ? "Athletic" : p.rhr < 80 ? "Normal" : "High", p.rhr < 80 ? "good" : "warn") : ""}
+            ${p.bodyFat ? tile("Body fat", `${fmtNum(p.bodyFat)}%`, "") : ""}
+          </div>
+          <div class="acc"><div class="acc-h"><span>Report accuracy</span><b>${acc.pct}%</b></div><div class="acc-bar"><i style="width:${acc.pct}%"></i></div>
+          ${acc.missing.length ? `<button class="acc-more" data-a="body-edit"><b>Add ${acc.missing.slice(0, 2).map((x) => x.label.replace(/^./, (c) => c.toLowerCase())).join(" and ")}</b> · ${esc(acc.missing[0].why)}</button>` : ""}</div>
+        </section>`;
+    const chosen = new Set(bodySports().map((x) => x.k));
+    const sportsSec = `<h2>Your sports</h2><p class="muted small">Pick what you train for. Each one gets its own path below.</p>
+      <div class="goal-chips wrap" role="group" aria-label="Sports">${SPORTS.map((x) => `<button class="goal-chip" data-a="body-sport" data-v="${x.key}" aria-pressed="${chosen.has(x.key)}"><span>${x.icon}</span>${esc(x.label)}</button>`).join("")}</div>`;
+    const aiPath = (label) => R && R.paths.find((x) => x.sport.toLowerCase() === label.toLowerCase());
+    const paths = bodySports().map((x) => {
+      const s = sportOf(x.k), a = aiPath(s.label);
+      return `<section class="spath"><div class="sp-h"><span class="sp-i">${s.icon}</span><b>${esc(s.label)}</b>${x.h ? `<span class="muted small">${fmtNum(x.h)} h a week</span>` : ""}${a ? '<span class="sh-ai">✨ AI</span>' : ""}</div>
+        ${a ? `<p><b>Focus.</b> ${esc(a.priority)}</p><p><b>Your week.</b> ${esc(a.weekly)}</p>${a.lifts.length ? `<p><b>Key exercises.</b> ${esc(a.lifts.join(", "))}</p>` : ""}${a.avoid ? `<p><b>Watch out.</b> ${esc(a.avoid)}</p>` : ""}`
+            : `<p><b>Focus.</b> ${esc(s.focus.replace(/^./, (c) => c.toUpperCase()))}.</p><p><b>Key exercises.</b> ${esc(s.lifts.replace(/^./, (c) => c.toUpperCase()))}.</p><p><b>Watch out.</b> ${esc(s.watch)}</p>`}
+        <button class="chip" data-a="body-build" data-v="${x.k}">Build a ${esc(s.label.toLowerCase())} workout</button></section>`;
+    }).join("");
+    const risks = bodyRisks(st).map((r) => ({ lvl: r.lvl, title: r.title, text: r.text, ai: false }))
+      .concat(R ? R.risks.map((r) => ({ lvl: r.level === "medium" ? "med" : r.level, title: r.title, text: r.detail, ai: true })) : []);
+    const riskSec = `<h2>Risks</h2>${risks.length
+      ? `<div class="brisks">${risks.map((r) => `<div class="brisk ${r.lvl}"><i aria-label="${r.lvl === "high" ? "High" : r.lvl === "med" ? "Medium" : "Low"} risk"></i><div><b>${esc(r.title)}</b>${r.ai ? ' <span class="sh-ai">✨ AI</span>' : ""}<p class="muted small">${esc(r.text)}</p></div></div>`).join("")}</div>`
+      : `<p class="muted">No red flags in your profile or training right now.</p>`}`;
+    const stale = R && (R.n !== S.history.sessions.length || (S.body.pAt && S.body.pAt > R.at));
+    const reportSec = R
+      ? `<section class="bcard brep"><div class="sp-h"><span class="sh-ai">✨ AI</span><span class="muted small">${new Date(R.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}${R.by ? ` · ${esc(R.by)}` : ""}</span></div>
+          <h2>${esc(R.headline)}</h2><p>${esc(R.overview)}</p>
+          ${stale ? `<p class="bstale">New workouts or profile changes since this report. <button class="link" data-a="body-ai">Update it</button></p>` : ""}
+          ${R.areas.length ? `<div class="bareas">${R.areas.map((x) => `<div class="barea"><span class="bst ${x.status}">${x.status === "strong" ? "Strong" : x.status === "weak" ? "Needs work" : "OK"}</span><div><b>${esc(x.area)}</b><p class="muted small">${esc(x.note)}</p></div></div>`).join("")}</div>` : ""}
+          ${R.improvements.length ? `<h3>Improve</h3><ol class="bimps">${R.improvements.map((x) => `<li><b>${esc(x.title)}</b>${x.priority === "high" ? ' <span class="bpri">Top priority</span>' : ""}<p class="muted small">${esc(x.detail)}</p></li>`).join("")}</ol>` : ""}
+          ${R.next4 ? `<h3>Next 4 weeks</h3><p>${esc(R.next4)}</p>` : ""}
+          ${R.more.length ? `<h3>To make it sharper</h3><ul class="bmore">${R.more.map((x) => `<li><b>${esc(x.param)}</b>: ${esc(x.why)}</li>`).join("")}</ul>` : ""}
+        </section>`
+      : `<section class="keybox"><p class="small"><b>AI physique report.</b> An overview of your strength, balance and conditioning, what to improve first, risks and a path for each sport, from your profile and ${plural(st.total, "logged workout")}. Your profile goes to the AI provider only when you tap.</p>
+          <div class="keyrow"><button class="chip" data-a="body-ai" ${busy ? "disabled" : ""}>${busy ? "Thinking…" : "✨ Get my report"}</button></div></section>`;
+    const r1 = (v) => (Math.round(v * 10) / 10).toLocaleString();
+    const ratio = (a, b) => (b ? `${r1(a / b)} : 1` : a ? "all one side" : "–");
+    const pp = st.pull ? st.push / st.pull : null, ul = st.lower ? st.upper / st.lower : null;
+    const train = st.total ? `<h2>Your training</h2>
+      <div class="btiles open">
+        ${tile("Workouts a week", r1(st.perWeek), "last 4 weeks")}
+        ${tile("Sets a week", Math.round(st.setsWeek), st.minutes ? `about ${st.minutes} min a workout` : "")}
+        ${tile("Push : pull", ratio(st.push, st.pull), pp == null ? "" : pp > 1.6 ? "Pull more" : pp < 0.6 ? "Push more" : "Balanced", pp == null ? "" : pp > 1.6 || pp < 0.6 ? "warn" : "good")}
+        ${tile("Upper : lower", ratio(st.upper, st.lower), ul == null ? "" : ul > 3 ? "Legs behind" : ul < 0.7 ? "Upper behind" : "Balanced", ul == null ? "" : ul > 3 || ul < 0.7 ? "warn" : "good")}
+      </div>
+      ${st.lifts.length ? `<h3>Strength for your size</h3><p class="muted small">Best estimated one-rep max in the last 4 months${p.weight ? ", and how many times your bodyweight" : ". Add your weight to see it per kilo"}.</p>
+        <div class="lifts">${st.lifts.map((l) => `<button class="lift" data-a="open" data-v="${esc(l.id)}"><span><b>${esc(l.L.label)}</b><span class="muted small">${esc(l.name)}${l.db ? ", per dumbbell" : ""}</span></span>
+          <span class="blx">${l.weighted ? `<b>${fmtNum(Math.round(l.v))} ${UNIT}</b>${l.x ? `<span class="muted small">${l.x.toFixed(2)}× bodyweight</span>` : ""}` : `<b>${Math.round(l.v)} reps</b>`}${l.level ? `<span class="blvl">${l.level}</span>` : ""}</span></button>`).join("")}</div>` : ""}`
+      : `<h2>Your training</h2><p class="muted">Log a few workouts and your balance, load and strength per kilo show up here.</p>`;
+    return head + profile + reportSec + sportsSec + paths + riskSec + train +
+      `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report.</p>`;
+  }
+
   function renderProgress() {
     const asc = [...S.history.sessions].sort((a, b) => a.start.localeCompare(b.start));
     const head = `<header class="bar"><h1 class="title">Progress</h1>${asc.length ? nextButton() : ""}</header>`;
@@ -3976,14 +4399,14 @@ function webApp() {
     const med = ds[Math.floor(ds.length / 2)];
     return [20, 30, 45, 60].reduce((best, m) => (Math.abs(m - med) < Math.abs(best - med) ? m : best), 45);
   }
-  function buildNextNow(fromGoal) {
-    const n = fromGoal ? { groups: muscleInsights().next, intensity: goalOf(S.goal).intensity, why: `your ${goalOf(S.goal).label.toLowerCase()} goal`, idea: "" } : nextSuggestion();
+  function buildNextNow(fromGoal, custom) {
+    const n = custom || (fromGoal ? { groups: muscleInsights().next, intensity: goalOf(S.goal).intensity, why: `your ${goalOf(S.goal).label.toLowerCase()} goal`, idea: "" } : nextSuggestion());
     const eqs = libEquipment();
     S.builder = {
       groups: n.groups.filter((k) => GROUP_KEYS.includes(k)),
       equipment: S.builder.equipment.filter((q) => eqs.includes(q)).length ? S.builder.equipment.filter((q) => eqs.includes(q)) : eqs,
       minutes: usualMinutes(), intensity: n.intensity || "moderate",
-      note: n.idea ? `My coach suggested: ${n.idea}`.slice(0, 300) : "",
+      note: custom ? custom.note : n.idea ? `My coach suggested: ${n.idea}`.slice(0, 300) : "",
       why: n.why,
     };
     S.tab = "train";
@@ -4727,7 +5150,7 @@ function webApp() {
     $app.innerHTML = !S.consent || S.showDisclaimer ? renderDisclaimer()
       : S.detailId ? renderDetail()
       : S.tab === "train" ? (!S.lib.length ? renderHome() : S.trainView === "list" ? renderList() : S.trainView === "ai" ? renderBuilder() : S.trainView === "plan" ? renderPlan() : renderHome())
-      : S.tab === "workout" ? renderWorkout() : S.tab === "progress" ? renderProgress() : renderHistory();
+      : S.tab === "workout" ? renderWorkout() : S.tab === "progress" ? renderProgress() : S.tab === "body" ? renderBody() : renderHistory();
     if (S.consent) renderTabs();
     else $tabs.innerHTML = "";
     updateLast();
@@ -4821,6 +5244,17 @@ function webApp() {
     reanalyze: (v) => { const s = S.history.sessions.find((x) => x.id === v); if (s && !S.aiBusy) { delete s.ai; analyze(v); } },
     goal: (v) => { if (!GOALS.some((g) => g.key === v)) return; S.goal = v; send("set", { k: "goal", v }); render(); },
     "build-goal": () => buildNextNow(true),
+    "body-ai": () => { flushBody(); bodyReport(); },
+    "body-edit": () => { flushBody(); S.bodyEdit = S.bodyEdit !== true; if (!S.bodyEdit) window.scrollTo({ top: 0 }); render(); },
+    "body-sex": (v) => { flushBody(); if (v !== "m" && v !== "f") return; bodyP().sex = v; S.body.pAt = new Date().toISOString(); saveBody(); render(); },
+    "body-sport": (v) => {
+      flushBody();
+      if (!sportOf(v)) return;
+      const p = bodyP(), list = p.sports || [];
+      p.sports = list.some((x) => x.k === v) ? list.filter((x) => x.k !== v) : list.concat({ k: v });
+      S.body.pAt = new Date().toISOString(); saveBody(); render();
+    },
+    "body-build": (v) => buildForSport(v),
     "pick-goal": () => { S.groups = new Set(muscleInsights().next); S.muscle = "all"; S.detailId = null; S.tab = "train"; S.trainView = "list"; render(); },
     "build-next": (v) => {
       const s = S.history.sessions.find((x) => x.id === v);
@@ -4844,7 +5278,7 @@ function webApp() {
     },
     disclaimer: () => { S.showDisclaimer = true; render(); },
     "close-disclaimer": () => { S.showDisclaimer = false; render(); },
-    tab: (v) => { S.showDisclaimer = false; S.detailId = null; S.tab = v; S.armed = null; render(); },
+    tab: (v) => { flushBody(); S.showDisclaimer = false; S.detailId = null; S.tab = v; S.armed = null; render(); },
     plate: (v) => { S.groups.has(v) ? S.groups.delete(v) : S.groups.add(v); S.muscle = "all"; render(); },
     "plates-clear": () => { S.groups.clear(); S.muscle = "all"; render(); },
     browse: () => { if (S.groups.size) { S.trainView = "list"; S.q = ""; render(); } },
@@ -5137,6 +5571,11 @@ function webApp() {
     if (fn) { ev.preventDefault(); fn(t.dataset.v, t); }
   });
 
+  document.addEventListener("change", (ev) => {   // Body tab fields save when you leave them
+    const t = ev.target, k = t.dataset && t.dataset.bf;
+    if (!k) return;
+    if (!bodySet(k, t.value) && BF[k]) { const v = bodyP()[k]; t.value = v == null ? "" : v; }
+  });
   document.addEventListener("input", (ev) => {
     const t = ev.target;
     const k = t.dataset && t.dataset.in;
@@ -5675,6 +6114,64 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .f-red{fill:var(--p-red)}.f-blue{fill:var(--p-blue)}.f-yellow{fill:var(--p-yellow)}.f-green{fill:var(--p-green)}.f-white{fill:var(--p-white)}.f-steel{fill:var(--p-steel)}.f-iron{fill:var(--p-iron)}
 @media (prefers-color-scheme:dark){.weeks rect{stroke:rgba(255,255,255,.22)}}
 .balance{background:var(--surface);border-radius:14px;padding:6px 12px}
+.bcard{background:var(--surface);border-radius:16px;padding:12px 14px 14px;margin:6px 0 16px}
+.bcard h2{margin:0 0 6px}
+.bsum{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bsum b{display:block;font:800 calc(18px * var(--ts))/1.25 var(--display);margin-top:3px}
+.btiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.btile{background:var(--bg);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.btile .k{font-size:calc(11.5px * var(--ts));text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.btile .v{font:800 calc(22px * var(--ts))/1.1 var(--display)}
+.btile .s{font-size:calc(12.5px * var(--ts));font-weight:700;color:var(--muted)}
+.btile .s.good{color:#22a559}.btile .s.warn{color:#f59e0b}.btile .s.bad{color:#ef4444}
+.acc{margin-top:12px}
+.acc-h{display:flex;justify-content:space-between;font-size:calc(13px * var(--ts));color:var(--muted);margin-bottom:5px}
+.acc-h b{color:var(--ink)}
+.acc-bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}
+.acc-bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.acc-more{display:block;width:100%;text-align:left;margin-top:8px;font-size:calc(13px * var(--ts));color:var(--muted);line-height:1.35;padding:0}
+.acc-more b{color:var(--accent)}
+.bform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 10px;margin-top:10px}
+.bform .wide{grid-column:1/-1}
+.bform h3{margin:8px 0 -2px;font:700 calc(16px * var(--ts))/1.2 var(--display)}
+.bform h3 small,.bf small{font:500 calc(12px * var(--ts)) var(--body);color:var(--muted)}
+.bf{display:flex;flex-direction:column;gap:5px;font-size:calc(13px * var(--ts));font-weight:600;min-width:0}
+.bf input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 11px;font:600 16px var(--body);color:var(--ink)}
+.bf-note{margin:-4px 0 0;font-size:calc(12.5px * var(--ts));color:var(--muted)}
+.bf-note:empty{display:none}
+.bseg{display:flex;gap:6px}
+.bseg button{flex:1;padding:10px 6px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px var(--body)}
+.bseg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.bf-done{display:block;width:100%;margin-top:14px;padding:12px}
+.goal-chips.wrap{flex-wrap:wrap;overflow:visible}
+.spath{background:var(--surface);border-radius:16px;padding:12px 14px;margin:10px 0}
+.spath p{margin:6px 0;font-size:calc(14px * var(--ts));line-height:1.4}
+.spath .chip{margin-top:6px}
+.sp-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-h b{font:800 calc(17px * var(--ts))/1.2 var(--display)}
+.sp-i{font-size:22px;line-height:1}
+.brisks{background:var(--surface);border-radius:16px;padding:2px 14px}
+.brisk{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.brisk:first-child{border-top:0}
+.brisk>i{width:10px;height:10px;border-radius:5px;margin-top:5px;background:#9aa3ae}
+.brisk.high>i{background:#ef4444}.brisk.med>i{background:#f59e0b}
+.brisk p{margin:3px 0 0;line-height:1.4}
+.brep h2{margin:8px 0 6px;font-size:calc(19px * var(--ts))}
+.brep p{line-height:1.45}
+.brep h3{margin:14px 0 6px;font:700 calc(16px * var(--ts))/1.2 var(--display)}
+.bstale{font-size:calc(13px * var(--ts));color:#f59e0b}
+.bareas{margin-top:8px}
+.barea{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.barea p{margin:2px 0 0}
+.bst{justify-self:start;font-size:calc(11.5px * var(--ts));font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(154,163,174,.2)}
+.bst.strong{background:rgba(34,165,89,.22);color:#22a559}.bst.weak{background:rgba(239,68,68,.18);color:#ef4444}
+.bimps{margin:0;padding-left:20px}.bimps li{margin:6px 0}.bimps p{margin:2px 0 0}
+.bpri{font-size:calc(11px * var(--ts));font-weight:800;color:var(--accent)}
+.bmore{margin:0;padding-left:18px;font-size:calc(13.5px * var(--ts));line-height:1.4}
+.blx{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:1px;flex:none}
+.blvl{font-size:calc(11.5px * var(--ts));font-weight:800;color:var(--ink);opacity:.85}
+.btiles.open .btile{background:var(--surface)}
+.bfoot{margin:22px 0 8px}
 .nextcard{background:var(--surface);border-radius:16px;padding:12px 14px 14px;margin:6px 0 18px}
 .nextcard h2{margin:0 0 8px}
 .goal-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}
@@ -5946,7 +6443,7 @@ textarea.search{resize:none;line-height:1.4}
   background:var(--ink);color:var(--bg);font-size:calc(15px * var(--ts));font-weight:600;z-index:30;pointer-events:none;text-align:center;
   opacity:0;visibility:hidden;transition:opacity .2s ease,transform .2s ease,visibility .2s}
 #toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast.err{background:var(--accent);color:#fff}
-#tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);
+#tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
 #tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 10px;font:600 calc(12px * var(--ts)) var(--body);color:var(--muted)}
 #tabs button[aria-current="page"]{color:var(--ink)}
