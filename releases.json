@@ -4,6 +4,24 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.29.0",
+      "date": "2026-12-20",
+      "title": "Two exercises, side by side",
+      "highlights": [
+        {
+          "icon": "⇆",
+          "title": "Side by side",
+          "text": "Two exercises in progress sit next to each other, so you see both without scrolling."
+        }
+      ],
+      "changes": [
+        "When two exercises next to each other are both in progress, they share one row in a compact layout: kg, reps, ✓, × and Remove, Add set and Complete all fit",
+        "Completing one puts the other back at full width; starting the next one pairs it up again",
+        "Drag ⠿ is hidden in the side-by-side row; it returns at full width"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.28.0",
       "date": "2026-12-14",
       "title": "Widget: what to train next",

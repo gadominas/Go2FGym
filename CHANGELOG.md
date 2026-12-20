@@ -2,6 +2,16 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.29.0 (2026-12-20): Two exercises, side by side
+
+- ⇆ **Side by side**: Two exercises in progress sit next to each other, so you see both without scrolling.
+
+**Changes**
+
+- When two exercises next to each other are both in progress, they share one row in a compact layout: kg, reps, ✓, × and Remove, Add set and Complete all fit
+- Completing one puts the other back at full width; starting the next one pairs it up again
+- Drag ⠿ is hidden in the side-by-side row; it returns at full width
+
 ## 1.28.0 (2026-12-14): Widget: what to train next
 
 - 🎯 **Train next on your widget**: Your widget shows which muscle groups to train next for your goal, fresh at each refresh.

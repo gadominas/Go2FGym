@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3598,7 +3598,7 @@ function webApp() {
         <button class="primary" data-a="go-muscles">Choose muscles</button>
         ${S.ai.hasKey && S.history.sessions.length ? `<button class="secondary ai" data-a="build-next-h">✨ Build next workout</button>` : ""}</div>`;
     const t = volume(s.entries.map((en) => ({ sets: en.sets.filter((x) => x.done) })));
-    const entries = s.entries.map((en, ei) => {
+    const cards = s.entries.map((en, ei) => {
       const grip = `<button class="drag" data-ei="${ei}" aria-label="Drag ${esc(en.name)} to reorder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>`;
       if (en.completed) {
         const sum = entrySummary(en);
@@ -3639,7 +3639,15 @@ function webApp() {
           <div class="ea-mid"><button class="ea-btn ea-add" data-a="add-set" data-v="${ei}" aria-label="Add a set to ${esc(en.name)}"><span class="ea-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="ea-t">Add set</span></button>
           ${nextIdx !== ei && !started ? `<button class="ea-btn ea-up" data-a="up-next" data-v="${ei}" aria-label="Do ${esc(en.name)} next"><span class="ea-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="ea-t">Up next</span></button>` : ""}</div>
           <button class="ea-btn ea-done cmp-btn" data-a="complete" data-v="${ei}" aria-label="Complete ${esc(en.name)}" title="Complete exercise"><span class="ea-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ea-t">Complete</span></button></div></section>`;
-    }).join("");
+    });
+    // Two exercises in progress next to each other sit side by side, so both fit on screen without scrolling.
+    const live = s.entries.map((en) => !en.completed && inProgress(en));
+    const half = (ei) => cards[ei].replace('<section class="entry', '<section class="entry half');
+    let entries = "";
+    for (let ei = 0; ei < cards.length; ei++) {
+      if (live[ei] && live[ei + 1]) { entries += `<div class="duo">${half(ei)}${half(ei + 1)}</div>`; ei++; }
+      else entries += cards[ei];
+    }
     return `<header class="bar wbar"><h1 class="title">${esc(s.title || "Workout")}</h1><button class="hbtn" data-a="add-ex">＋ Add exercises</button>
         <div class="wstats" id="wstats" aria-live="off">${wstatsInner(s)}</div></header>
       <p class="muted small" id="totals">Tap ✓ after each set and the green circle to complete an exercise; drag ⠿ to reorder.</p>
@@ -5360,6 +5368,28 @@ textarea.search{resize:none;line-height:1.4}
 .set-row.done .tick{background:var(--done);border-color:var(--done);color:#fff}
 .set-row.done input{border-color:transparent;background:transparent}
 .x{height:40px;color:var(--muted);font-size:calc(20px * var(--ts));text-align:center}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start;margin:0 0 12px}
+.entry.half{margin:0;padding:10px 8px 2px;min-width:0}
+.half .drag{display:none}
+.half .entry-status{font-size:calc(10.5px * var(--ts));margin-bottom:0}
+.half .entry-head{gap:4px;align-items:flex-start}
+.half .entry-name{font-size:calc(16px * var(--ts));line-height:1.1;padding:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0;overflow-wrap:anywhere}
+.half .pv-btn{width:30px;height:30px;border-radius:15px}
+.half .pv-btn svg{width:16px;height:16px}
+.half .muted.small,.half .between-note,.half .coach-note{font-size:calc(11.5px * var(--ts));line-height:1.25;margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.half .set-row{grid-template-columns:12px minmax(0,1fr) minmax(0,1fr) 30px 14px;gap:4px;margin-top:6px}
+.half .set-row.head{font-size:calc(10.5px * var(--ts))}
+.half .set-row.head span:first-child{visibility:hidden}
+.half .set-row.head span:nth-child(2),.half .set-row.head span:nth-child(3){text-align:center}
+.half .set-row .n{font-size:13px}
+.half .set-row input{font-size:16px;padding:8px 2px;border-radius:7px}
+.half .tick{height:36px;border-radius:7px;font-size:14px;padding:0}
+.half .x{height:36px;font-size:16px;padding:0}
+.half .entry-actions{gap:2px;padding:12px 0 8px}
+.half .ea-btn{min-width:0;gap:3px}
+.half .ea-ic{width:34px;height:34px;border-radius:17px}
+.half .ea-ic svg{width:17px;height:17px}
+.half .ea-t{font-size:calc(9.5px * var(--ts))}
 #rest{position:fixed;left:12px;right:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;
   padding:10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);z-index:19;overflow:hidden;max-width:616px;margin:0 auto}
 #rest[hidden]{display:none}
