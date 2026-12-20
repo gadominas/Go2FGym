@@ -4,6 +4,30 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.31.0",
+      "date": "2026-12-20",
+      "title": "Previews on cards, no more jumping",
+      "highlights": [
+        {
+          "icon": "▶️",
+          "title": "See it before you start",
+          "text": "Exercises not started yet show their animated photos right on the workout card."
+        },
+        {
+          "icon": "📌",
+          "title": "Stays where you tapped",
+          "text": "Logging a set keeps that set exactly where your finger is; the screen no longer jumps."
+        }
+      ],
+      "changes": [
+        "Workout cards not started show the start and end photos as an animation; tap it for the 10-second preview. It goes away once the exercise is in progress",
+        "After ticking a set, adding a set or starting an exercise, the screen keeps what you tapped in the same place, even when cards change size or pair up side by side"
+      ],
+      "fixes": [
+        "Logging a set could make the workout list slide up or down"
+      ]
+    },
+    {
       "version": "1.30.0",
       "date": "2026-12-20",
       "title": "Achievement cards",

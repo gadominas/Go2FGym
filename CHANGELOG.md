@@ -2,6 +2,20 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.31.0 (2026-12-20): Previews on cards, no more jumping
+
+- ▶️ **See it before you start**: Exercises not started yet show their animated photos right on the workout card.
+- 📌 **Stays where you tapped**: Logging a set keeps that set exactly where your finger is; the screen no longer jumps.
+
+**Changes**
+
+- Workout cards not started show the start and end photos as an animation; tap it for the 10-second preview. It goes away once the exercise is in progress
+- After ticking a set, adding a set or starting an exercise, the screen keeps what you tapped in the same place, even when cards change size or pair up side by side
+
+**Fixes**
+
+- Logging a set could make the workout list slide up or down
+
 ## 1.30.0 (2026-12-20): Achievement cards
 
 - 🏆 **Achievement card**: A shareable picture of your workout: kg lifted, time, sets, reps. No photo needed.

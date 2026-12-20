@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.30.0';
+const VERSION = '1.31.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3226,6 +3226,10 @@ function webApp() {
     const card = ev.target.closest && ev.target.closest("#app .entry[data-ei]:not(.done-row)");
     if (!card) return;
     const btn = ev.target.closest("[data-a]");
+    // Keep what was tapped where it is on screen: after the redraw, the same set (or card) goes back to this spot.
+    const row = ev.target.closest(".set-row");
+    const si = row ? [...card.querySelectorAll(".set-row:not(.head)")].indexOf(row) : -1;
+    S.anchor = { id: card.dataset.id, si, y: (si >= 0 ? row : card).getBoundingClientRect().top, t: Date.now() };
     if (btn && btn.dataset.a !== "done") return;   // other buttons do their own thing
     const typing = !!ev.target.closest("input");
     activate(+card.dataset.ei, !btn && !typing);   // a set tick re-renders by itself
@@ -3615,7 +3619,7 @@ function webApp() {
         const g = groupOf(en.id);
         const open = S.reviewIds.has(en.id);
         const when = en.startedAt ? new Date(en.startedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
-        return `<section class="entry done-row${open ? " open" : ""}" data-ei="${ei}"><div class="done-line">${grip}
+        return `<section class="entry done-row${open ? " open" : ""}" data-ei="${ei}" data-id="${esc(en.id)}"><div class="done-line">${grip}
           <button class="done-main" data-a="review" data-v="${esc(en.id)}" aria-expanded="${open}" aria-label="${esc(en.name)}, completed. Tap to ${open ? "hide" : "see"} the sets.">
           <span class="ck">✓</span><b>${esc(en.name)}</b>
           <span class="dl-meta">${g ? `<i class="dot pl-${g.plate}" title="${g.label}"></i>` : ""}${esc(sum)}${g ? ` · ${g.label}` : ""}</span></button></div>
@@ -3635,10 +3639,12 @@ function webApp() {
           <input data-in="r" data-ei="${ei}" data-si="${si}" inputmode="numeric" placeholder="0" value="${x.r == null ? "" : esc(x.r)}" aria-label="Set ${si + 1} reps">
           <button class="tick" data-a="done" data-v="${ei}:${si}" aria-label="${x.done ? "Mark set as not done" : "Mark set as done"}">✓</button>
           <button class="x" data-a="rm-set" data-v="${ei}:${si}" aria-label="Remove set ${si + 1}">×</button></div>`).join("");
-      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : ""}" data-ei="${ei}"><div class="entry-top">
+      if (!started) want(en.id);
+      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : ""}" data-ei="${ei}" data-id="${esc(en.id)}"><div class="entry-top">
         <p class="entry-status">${statusText(en)}</p>
         <div class="entry-head">${grip}<button class="entry-name" data-a="open" data-v="${esc(en.id)}">${esc(en.name)}</button>
         <button class="pv-btn" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        ${!started ? `<button class="stage card-pv" data-frame="play" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><span class="card-pv-i">${esc(initials(en.name))}</span>${imgTag(en.id, 0, "f0")}${imgTag(en.id, 1, "f1")}<span class="card-pv-play" aria-hidden="true">▶</span></button>` : ""}
         ${en.between ? `<p class="small between-note">🏃 <b>Between sets:</b> ${esc(en.between)}</p>` : ""}
         ${en.note ? `<p class="small coach-note">✨ ${esc(en.note)}${en.rest ? ` ${en.between ? "Allow" : "Rest"} ${en.rest} s.` : ""}</p>` : ""}
         ${last ? `<p class="muted small">Last time, ${esc(day(last.date))}: ${esc(fmtSets(last.sets))}</p>` : `<p class="muted small">First time logging this one.</p>`}</div>
@@ -4416,6 +4422,18 @@ function webApp() {
     equalizeDuo();
     if ($("#show")) updateShow();
     window.scrollTo(0, same || (gk && gk.switched) ? y : key.startsWith("detail:") ? 0 : S.scroll[key] || 0);
+    if (S.anchor) {   // put the tapped set (or card) back where the finger was, before anything is painted
+      const a = S.anchor;
+      S.anchor = null;
+      const card = same && S.tab === "workout" && !S.detailId && Date.now() - a.t < 2000 && a.id
+        ? [...document.querySelectorAll("#app .entry[data-id]")].find((x) => x.dataset.id === a.id) : null;
+      if (card) {
+        const rows = [...card.querySelectorAll(".set-row:not(.head)")];
+        const ref = a.si >= 0 && rows[a.si] ? rows[a.si] : card;
+        const d = ref.getBoundingClientRect().top - a.y;
+        if (Math.abs(d) >= 1) window.scrollBy(0, d);
+      }
+    }
     currentKey = key;
     if (S.detailId) { want(S.detailId); galleryAfterRender(gk); }
     else if (S.tab === "train" && (S.trainView === "list" || S.trainView === "plan")) observeThumbs();
@@ -5543,6 +5561,10 @@ textarea.search{resize:none;line-height:1.4}
 .half .ea-ic{width:34px;height:34px;border-radius:17px}
 .half .ea-ic svg{width:17px;height:17px}
 .half .ea-t{font-size:calc(9.5px * var(--ts))}
+.card-pv{display:block;width:100%;aspect-ratio:16/9;max-height:210px;margin:8px 0 6px;padding:0;border:0;border-radius:12px;background:#fff;overflow:hidden}
+.card-pv img{object-fit:cover;z-index:1}
+.card-pv-i{position:absolute;inset:0;display:grid;place-items:center;font:800 28px var(--display);color:#5a636c}
+.card-pv-play{position:absolute;right:8px;bottom:8px;z-index:2;width:30px;height:30px;border-radius:15px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:30px;text-align:center}
 #rest{position:fixed;left:12px;right:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;
   padding:10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);z-index:19;overflow:hidden;max-width:616px;margin:0 auto}
 #rest[hidden]{display:none}
