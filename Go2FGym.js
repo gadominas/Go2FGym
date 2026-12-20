@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.34.3';
+const VERSION = '1.34.4';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3827,7 +3827,7 @@ function webApp() {
     const todayK = ymd(new Date());
     const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "narrow" }));
     let cells = "";
-    for (let i = 0; i < pad; i++) cells += `<div class="cd empty"></div>`;
+    for (let i = 0; i < pad; i++) cells += `<div class="cd blank" aria-hidden="true"></div>`;
     for (let d = 1; d <= days; d++) {
       const k = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
       const list = byDay[k];
@@ -5643,24 +5643,25 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin:0 0 6px;padding:2px 0}
 .seg4{grid-template-columns:repeat(4,1fr)}
 .seg2{grid-template-columns:repeat(2,1fr)}
-.cal{background:var(--surface);border-radius:14px;padding:10px 8px 8px}
-.cal-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
-.cal-head b{font:800 calc(20px * var(--ts))/1 var(--display)}
-.cal-nav{width:40px;height:36px;font-size:calc(24px * var(--ts));line-height:1;text-align:center;color:var(--accent);border-radius:8px}
+.cal{background:var(--surface);border-radius:14px;padding:6px 6px 6px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 2px}
+.cal-head b{font:800 calc(17px * var(--ts))/1 var(--display)}
+.cal-nav{width:44px;height:34px;font-size:calc(24px * var(--ts));line-height:1;text-align:center;color:var(--accent);border-radius:8px}
 .cal-nav:disabled{opacity:.25}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.cal-wd{text-align:center;font-size:calc(12px * var(--ts));font-weight:700;color:var(--muted);padding-bottom:4px}
-.cd{position:relative;aspect-ratio:1/1.08;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5px;gap:3px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-wd{text-align:center;font-size:calc(12px * var(--ts));font-weight:700;color:var(--muted);padding-bottom:2px}
+.cd{position:relative;height:calc(36px * var(--ts));padding:0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
 .cd .cd-n{font-size:calc(14px * var(--ts));font-weight:600;color:var(--muted);line-height:1}
 .cd.has{background:var(--bg)}
 .cd.has .cd-n{color:var(--ink);font-weight:800}
 .cd.today .cd-n{color:var(--accent)}
 .cd.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .cd.sel{background:var(--ink)}.cd.sel .cd-n{color:var(--bg)}
-.cd-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:30px}
-.cd-dots .dot{width:8px;height:8px}
+.cd-dots{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:2px;height:6px}
+.cd-dots:empty{display:none}
+.cd-dots .dot{width:6px;height:6px;flex:none}
 .cd.sel .dot{box-shadow:0 0 0 1px var(--bg)}
-.cd-more{font-size:calc(10px * var(--ts));font-weight:700;color:var(--muted);line-height:8px}
+.cd-more{font-size:9px;font-weight:700;color:var(--muted);line-height:6px}
 .cd:disabled{cursor:default}
 .month-sum{margin:12px 2px 6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:4px 2px 6px}

@@ -2,6 +2,19 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.34.4 (2026-12-20): Compact calendar
+
+- 📅 **Compact calendar**: The History calendar is about a third shorter, so the month summary and your workouts sit higher on the screen.
+
+**Changes**
+
+- Calendar days are shorter, with the muscle-group dots in one small row under the date (up to four, then +N)
+- Tighter month header and spacing
+
+**Fixes**
+
+- The first week of a month could be taller than the others
+
 ## 1.34.3 (2026-12-20): Centred AI button
 
 - ✨ **Tidier AI button**: The ✨ new caption button in the Lift show is centred and a little bigger, and spins while it works.
