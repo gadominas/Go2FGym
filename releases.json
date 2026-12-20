@@ -4,6 +4,25 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.32.0",
+      "date": "2026-12-20",
+      "title": "On this day in sport",
+      "highlights": [
+        {
+          "icon": "📅",
+          "title": "A sports fact on your card",
+          "text": "The achievement card adds a real sports fact from that date, made funny by your AI coach."
+        }
+      ],
+      "changes": [
+        "The achievement card looks up Wikipedia's \"On this day\" for the workout's date and picks a sports fact: an athlete's birthday or a sports event (Baltic ones first)",
+        "With an AI key, the coach turns it into one funny line about your workout; without one, it's the fact plus \"Me today: …\"",
+        "🎲 Another fact, and Hide or Show it on the card; on 4:5 the comparison becomes one line to make room, Story keeps everything, Square uses the fact as its caption",
+        "Offline: the card still works and offers Try again"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.31.0",
       "date": "2026-12-20",
       "title": "Previews on cards, no more jumping",

@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.31.0';
+const VERSION = '1.32.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -349,6 +349,17 @@ function settingsState() {
 // Bump when the disclaimer text changes materially, so users accept it again.
 const DISCLAIMER_VERSION = 2;
 
+// Sports items from a Wikipedia "On this day" list: athletes born that day, and sports events.
+const SPORT_RE = /\b(foot(ball|baller)|soccer|athlete|sprinter|runner|marathon|olympi\w*|paralympi\w*|tennis|basketball|baseball|ice hockey|hockey|boxer|boxing|wrestler|wrestling|weightlift\w*|bodybuild\w*|powerlift\w*|swimmer|cyclist|cycling|tour de france|skier|skiing|biathl\w*|ski jump\w*|figure skat\w*|speed skat\w*|gymnast|golfer|cricketer|rugby|racing driver|formula one|motorcycle racer|jockey|volleyball|handball|decathl\w*|heptathl\w*|javelin|pole vault\w*|high jump\w*|long jump\w*|shot put\w*|discus|rower|fencer|judoka|karateka|martial artist|mixed martial|world cup|grand slam|wimbledon|super bowl|stanley cup|world record|gold medal|world champion\w*|bobsle\w*|luge|luger|skeleton racer|biathlete|snowboard\w*|triathl\w*|archer|canoeist|kayaker|darts player|snooker|table tennis|badminton|squash player|curler|equestrian|surfer|skateboarder|basketball player|footballer|grandmaster|chess player|sportsman|sportswoman|sportsperson|athletics)\b/i;
+function sportFacts(arr, kind) {
+  return (Array.isArray(arr) ? arr : []).map((x) => {
+    const pg = (x.pages || [])[0] || {};
+    const desc = String(pg.description || "");
+    const hay = `${x.text || ""} ${desc}`;
+    if (!x.text || !SPORT_RE.test(hay)) return null;
+    return { kind, year: x.year, text: String(x.text).slice(0, 260), desc: desc.slice(0, 140), baltic: /lithuan|latvi|eston/i.test(hay) };
+  }).filter(Boolean).slice(0, 60);
+}
 // A photo no bigger than max pixels on its long side (camera photos are 12+ MP; the card needs ~1080).
 function shrinkPhoto(img, max) {
   const w = img.size.width, h = img.size.height, k = Math.min(1, max / Math.max(w, h));
@@ -1433,6 +1444,23 @@ async function handle(m) {
       if (!img) break;
       const b64 = Data.fromJPEG(shrinkPhoto(img, 1600)).toBase64String();
       await js(`HG.photo(${J({ sid: p.sid, b64 })})`);
+      break;
+    }
+    case "sportfact": {   // Wikipedia "On this day": births and events for a date, sports ones only
+      const md = String(p.md || "").match(/^(\d{2})\/(\d{2})$/);
+      let list = [];
+      if (md) {
+        const get = async (type) => {
+          const r = new Request(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/${type}/${md[1]}/${md[2]}`);
+          r.headers = { "Api-User-Agent": "Go2FGym (github.com/gadominas/Go2FGym)", Accept: "application/json" };
+          r.timeoutInterval = 12;
+          try { return await r.loadJSON(); } catch (e) { return null; }
+        };
+        const [b, e] = await Promise.all([get("births"), get("events")]);
+        list = sportFacts(b && b.births, "born").concat(sportFacts(e && e.events, "event"));
+        if (!b && !e) list = null;   // offline or blocked
+      }
+      await js(`HG.facts(${J({ sid: p.sid, md: p.md, list })})`);
       break;
     }
     case "photo-save": {
@@ -4009,7 +4037,63 @@ function webApp() {
     }).filter(Boolean);
   }
   // ------------------------------------------------ photo card: the user's photo decorated with the session's stats
-  const PC = { sid: null, img: null, mode: "photo", layout: "bold", theme: "night", fmt: "45", jokes: [], ji: 0, cap: "" };
+  const PC = { sid: null, img: null, mode: "photo", layout: "bold", theme: "night", fmt: "45", jokes: [], ji: 0, cap: "",
+    facts: null, fi: 0, factOn: true, factLine: "", factState: "idle", lines: {} };
+  const FACTS = {};   // date (MM/DD) -> sports facts from Wikipedia, fetched once per run
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function factPlain(f) {
+    const t = f.text.replace(/\s+/g, " ").trim();
+    return f.kind === "born" ? `On this day in ${f.year}, ${t}${/,/.test(t) ? "," : ""} was born.` : `On this day in ${f.year}: ${t.replace(/\.$/, "")}.`;
+  }
+  function loadFacts(s) {
+    const d = new Date(s.start), md = `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+    PC.md = md;
+    if (FACTS[md] !== undefined) return pickFact(0);
+    PC.factState = "loading"; factBox();
+    send("sportfact", { sid: s.id, md });
+  }
+  function gotFacts(p) {
+    if (!p || p.md !== PC.md) return;
+    if (p.list === null) { PC.factState = "error"; factBox(); return; }
+    const L = p.list || [], shuffle = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    FACTS[p.md] = [...shuffle(L.filter((f) => f.baltic)), ...shuffle(L.filter((f) => !f.baltic && +f.year >= 1950)), ...shuffle(L.filter((f) => !f.baltic && !(+f.year >= 1950)))];
+    pickFact(0);
+  }
+  async function pickFact(i) {
+    const list = FACTS[PC.md] || [];
+    if (!list.length) { PC.factState = "none"; PC.factLine = ""; factBox(); drawCard(); return; }
+    PC.fi = ((i % list.length) + list.length) % list.length;
+    const f = list[PC.fi], key = PC.md + ":" + PC.fi;
+    const s = S.history.sessions.find((x) => x.id === PC.sid);
+    const st = s ? cardStats(s) : null;
+    const plain = factPlain(f);
+    if (PC.lines[key]) { PC.factLine = PC.lines[key]; PC.factState = "ready"; factBox(); drawCard(); return; }
+    PC.factLine = plain + (st && st.eq ? ` Me today: ${st.eq.text} ${st.eq.emoji}` : "");
+    PC.factState = S.ai.hasKey ? "funny" : "ready";
+    factBox(); drawCard();
+    if (!S.ai.hasKey) { PC.lines[key] = PC.factLine; return; }
+    const res = await aiCall("sport_fact",
+      ["Turn this real sports fact into ONE funny line for a gym achievement card shared on Strava.",
+        "Keep the fact accurate: the person or team, the year and what happened stay as given. Then add a playful twist that links it to today's workout (what was lifted, what it equals, the minutes).",
+        "At most 28 words and at most one emoji. Affectionate, never mocking the athlete or anyone's body. No hashtags. Plain English."].join(" "),
+      { fact: plain, workout: st ? { lifted: `${fmtNum(Math.round(st.kg))} ${UNIT}`, equals: st.eq ? st.eq.text : null, minutes: st.mins } : null },
+      { type: "object", additionalProperties: false, required: ["line"], properties: { line: { type: "string" } } });
+    if (PC.md + ":" + PC.fi !== key) return;   // moved on to another fact meanwhile
+    if (res && res.line) PC.factLine = String(res.line).slice(0, 220);
+    PC.lines[key] = PC.factLine;
+    PC.factState = "ready";
+    factBox(); drawCard();
+  }
+  function factBox() {
+    const el = $("#pc-fact");
+    if (!el) return;
+    const st = PC.factState;
+    el.innerHTML = `<div class="pcf-h"><b>📅 On this day in sport</b>${PC.facts !== undefined ? `<button class="link small" data-a="fact-toggle">${PC.factOn ? "Hide" : "Show"}</button>` : ""}</div>
+      <p class="pcf-t">${st === "loading" ? "Looking up today in sports history…" : st === "error" ? "Couldn't reach Wikipedia. Check the connection and try again." : st === "none" ? "No sports facts for this date." : esc(PC.factLine)}${st === "funny" ? ` <i class="pcf-ai">✨ making it funny…</i>` : ""}</p>
+      ${st === "error" ? `<button class="chip" data-a="fact-retry">↻ Try again</button>` : st === "ready" || st === "funny" ? `<button class="chip" data-a="fact-next">🎲 Another fact</button>` : ""}`;
+    el.classList.toggle("off", !PC.factOn);
+  }
+
   function cardStats(s) {
     const v = volume(s.entries);
     let reps = 0;
@@ -4069,6 +4153,7 @@ function webApp() {
           <canvas id="pc-cv" aria-label="Preview of the ${title.toLowerCase()}"></canvas>
           <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
           <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
+          ${m === "ach" ? `<div class="pc-fact" id="pc-fact"></div>` : ""}
           <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
           ${m === "photo" ? `<div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div>` : ""}</div>`;
         document.body.appendChild(el);
@@ -4077,6 +4162,7 @@ function webApp() {
         inp.value = PC.cap;
         inp.addEventListener("input", () => { PC.cap = inp.value; drawCard(); });
         el.addEventListener("click", (ev) => { if (ev.target === el) closeCard(); });
+        if (m === "ach") loadFacts(s);
       }
       pcChips();
       drawCard();
@@ -4121,10 +4207,16 @@ function webApp() {
     const past = S.history.sessions.filter((x) => x.end && x.start <= s.start).sort((a, b) => a.start.localeCompare(b.start));
     const prev = past.filter((x) => x.id !== s.id).pop();
     const prevKg = prev ? volume(prev.entries).v : null;
+    const fact = PC.factOn && (PC.factState === "ready" || PC.factState === "funny") && PC.factLine ? PC.factLine : "";
+    const ffs = sq ? 28 : 32, flh = sq ? 35 : 41;
+    c.font = `700 ${ffs}px ${SANS}`;
+    const factLines = fact ? wrap(fact, W - pad * 2 - 52, story ? 4 : sq ? 2 : 3) : [];
+    const cmpOne = sq || (fact && !story);   // with a fact, the comparison becomes one line (Story has room for both)
     c.font = `800 ${sq ? 42 : 54}px ${SANS}`;
-    const capLines = PC.cap ? wrap(PC.cap, W - pad * 2, 2) : [];
-    const hs = { head: 56, cap: capLines.length * (sq ? 50 : 66), hero: sq ? 250 : 300, stats: sq ? 118 : 132, ladder: sq ? 258 : 290, cmp: prev ? (sq ? 48 : 230) : 0 };
-    const order = ["head", "cap", "hero", "stats", "ladder", "cmp"].filter((k) => hs[k] > 0);
+    const capLines = PC.cap && !(fact && sq) ? wrap(PC.cap, W - pad * 2, 2) : [];
+    const hs = { head: 56, cap: capLines.length * (sq ? 50 : 66), hero: sq ? 250 : 300, stats: sq ? 118 : 132, ladder: sq ? 258 : 290,
+      fact: factLines.length ? 56 + factLines.length * flh + 16 : 0, cmp: prev ? (cmpOne ? 48 : 230) : 0 };
+    const order = ["head", "cap", "hero", "stats", "ladder", "fact", "cmp"].filter((k) => hs[k] > 0);
     const sum = order.reduce((a, k) => a + hs[k], 0);
     const gap = Math.max(12, Math.min(story ? 120 : 64, (H - pad * 2 - sum) / (order.length - 1)));
     let y = pad + Math.max(0, (H - pad * 2 - sum - gap * (order.length - 1)) / 2);
@@ -4189,11 +4281,16 @@ function webApp() {
         c.fillStyle = "#fff"; rr(px, py, yw, 36, 18); c.fill();
         c.beginPath(); c.moveTo(youX - 9, py + 36); c.lineTo(youX + 9, py + 36); c.lineTo(youX, py + 46); c.closePath(); c.fill();
         c.fillStyle = "#14181c"; c.textAlign = "center"; c.fillText(yt, px + yw / 2, py + 28);
+      } else if (k === "fact") {
+        c.fillStyle = "rgba(0,0,0,.28)"; rr(pad, y, W - pad * 2, hs.fact, 22); c.fill();
+        c.textAlign = "left"; c.fillStyle = hi; c.font = `800 22px ${SANS}`; c.fillText("📅 ON THIS DAY IN SPORT", pad + 26, y + 40);
+        c.fillStyle = "#fff"; c.font = `700 ${ffs}px ${SANS}`;
+        factLines.forEach((l, i) => c.fillText(l, pad + 26, y + 46 + (i + 1) * flh - 6));
       } else if (k === "cmp") {
         const d = st.kg - prevKg, up = d >= 0, pct = prevKg ? Math.round((Math.abs(d) / prevKg) * 100) : 0;
         const col = up ? "#5ee08a" : "#ff8f8f", when = new Date(prev.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
         c.textAlign = "left";
-        if (sq) {
+        if (cmpOne) {
           c.font = `800 34px ${SANS}`; c.fillStyle = col;
           c.fillText(`${up ? "▲" : "▼"} ${up ? "+" : "−"}${fmtNum(Math.round(Math.abs(d)))} ${UNIT} (${pct}%) vs last time, ${when}`, pad, y + 38);
         } else {
@@ -4711,6 +4808,9 @@ function webApp() {
     "pc-layout": (v) => { PC.layout = v; drawCard(); pcChips(); },
     "pc-theme": (v) => { PC.theme = v; drawCard(); pcChips(); },
     "ach-open": (v) => openCard(v, null, "ach"),
+    "fact-next": () => pickFact(PC.fi + 1),
+    "fact-toggle": () => { PC.factOn = !PC.factOn; factBox(); drawCard(); },
+    "fact-retry": () => { const s = S.history.sessions.find((x) => x.id === PC.sid); if (s) loadFacts(s); },
     "pc-fmt": (v) => { PC.fmt = v; drawCard(); pcChips(); },
     "pc-joke": () => { PC.ji = (PC.ji + 1) % PC.jokes.length; const inp = $("#pc-cap"); if (inp) inp.value = PC.jokes[PC.ji]; PC.cap = PC.jokes[PC.ji]; drawCard(); },
     "pc-save": (v) => { const b64 = cardData(); if (b64) send("photo-save", { b64, share: v === "share" }); },
@@ -4844,6 +4944,7 @@ function webApp() {
   window.HG = {
     drain() { const o = S.outbox; S.outbox = []; return JSON.stringify(o); },
     photo(p) { openCard(p.sid, p.b64); },
+    facts(p) { gotFacts(p); },
     onImages(id, arr) { S.pending.delete(id); if (arr && arr.length) { S.imgs[id] = arr; paintImages(id); } },
     onSync(p) {
       S.sync = p;
@@ -5441,6 +5542,13 @@ body.pc-open{overflow:hidden}
 .pc-caprow{display:flex;gap:8px}
 .pc-caprow input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 calc(15px * var(--ts)) var(--body)}
 .pc-dice{flex:none;width:46px;border-radius:12px;background:var(--surface);font-size:22px}
+.pc-fact{background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pc-fact.off .pcf-t{opacity:.45;text-decoration:line-through}
+.pcf-h{display:flex;align-items:center;justify-content:space-between}
+.pcf-h b{font-size:calc(13px * var(--ts))}
+.pcf-t{margin:0;font-size:calc(14px * var(--ts));line-height:1.35}
+.pcf-ai{color:var(--muted);font-style:normal;white-space:nowrap}
+.pc-fact .chip{align-self:flex-start}
 .pc-btns{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
 .pc-btns button{margin:0}
 body.pc-open #toast{z-index:90}

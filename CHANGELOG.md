@@ -2,6 +2,17 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.32.0 (2026-12-20): On this day in sport
+
+- 📅 **A sports fact on your card**: The achievement card adds a real sports fact from that date, made funny by your AI coach.
+
+**Changes**
+
+- The achievement card looks up Wikipedia's "On this day" for the workout's date and picks a sports fact: an athlete's birthday or a sports event (Baltic ones first)
+- With an AI key, the coach turns it into one funny line about your workout; without one, it's the fact plus "Me today: …"
+- 🎲 Another fact, and Hide or Show it on the card; on 4:5 the comparison becomes one line to make room, Story keeps everything, Square uses the fact as its caption
+- Offline: the card still works and offers Try again
+
 ## 1.31.0 (2026-12-20): Previews on cards, no more jumping
 
 - ▶️ **See it before you start**: Exercises not started yet show their animated photos right on the workout card.
