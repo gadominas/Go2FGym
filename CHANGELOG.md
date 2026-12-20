@@ -2,6 +2,16 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.36.0 (2026-12-20): Short and Full views
+
+- 📏 **Short or Full**: Body and Progress open in a short view with just the key points. Switch to Full for every detail; the app remembers your choice per tab.
+
+**Changes**
+
+- Body, short: BMI and VO2 max, the AI report's headline and top 3 improvements, one line per sport, the top 3 risks and strength as chips
+- Progress, short: this month, your goal and what to train next in one line, the sets-per-week chart and your top 3 lifts
+- Links at the end of each short section open the Full view
+
 ## 1.35.0 (2026-12-20): Body tab
 
 - 🧍 **New Body tab**: Age, sex, height and weight give your BMI and strength per kilo. Add VO2 max, resting heart rate or body fat for sharper advice.

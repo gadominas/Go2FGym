@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.35.0';
+const VERSION = '1.36.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -247,6 +247,7 @@ const SET_KEYS = {
   icloudBackup: ["bool", ""], checkUpdates: ["bool", ""], shareUsage: ["bool", ""], silentBeep: ["bool", ""], restAlert: ["bool", ""],
   stravaMode: [(v) => ["serious", "funny", "neutral"].includes(v), ""],
   goal: [(v) => ["run", "sprint", "strength", "look", "bb"].includes(v), ""],
+  depthProgress: [(v) => ["short", "full"].includes(v), ""], depthBody: [(v) => ["short", "full"].includes(v), ""],
 };
 // Returns the effect ('', 'library' or 'reload'), or null when the key or value isn't allowed.
 function setSetting(k, v) {
@@ -1299,7 +1300,7 @@ function clientState() {
     consent,
     version: VERSION,
     look: lookState(),
-    cfg: { unit: settings.unit, rest: cfg("restSeconds"), equipment: settings.equipment, disclaimerVersion: DISCLAIMER_VERSION, silentBeep: settings.silentBeep === true, goal: settings.goal || "strength" },
+    cfg: { unit: settings.unit, rest: cfg("restSeconds"), equipment: settings.equipment, disclaimerVersion: DISCLAIMER_VERSION, silentBeep: settings.silentBeep === true, goal: settings.goal || "strength", depth: { progress: settings.depthProgress === "full" ? "full" : "short", body: settings.depthBody === "full" ? "full" : "short" } },
     usageAsk: usageAvailable() && !settings.usageAsked && !settings.shareUsage,
   };
 }
@@ -1770,6 +1771,7 @@ function webApp() {
     templates: Array.isArray(BOOT.templates) ? BOOT.templates : [],
     body: BOOT.body && BOOT.body.profile && typeof BOOT.body.profile === "object" ? { profile: BOOT.body.profile, pAt: BOOT.body.pAt || null, report: BOOT.body.report || null } : { profile: {}, pAt: null, report: null },
     bodyEdit: null,
+    depth: { progress: CFG.depth && CFG.depth.progress === "full" ? "full" : "short", body: CFG.depth && CFG.depth.body === "full" ? "full" : "short" },
     imgs: {}, pending: new Set(), queue: new Set(),
     rest: { end: 0, total: 0, beeped: true },
     openSession: null, armed: null, sync: null,
@@ -2421,6 +2423,13 @@ function webApp() {
         <span class="ins-n">${x.sets}/${x.target}</span>
         <span class="ins-s" style="color:${STATUS[x.status].color}">${STATUS[x.status].label}${x.recovering ? " · recovering" : ""}</span></div>`;
     }).join("");
+  }
+  function nextMini() {   // the short Progress view: goal and what to train next in one strip
+    const ins = muscleInsights();
+    const labels = ins.next.map((k) => GROUPS.find((g) => g.key === k).label);
+    return `<section class="nextmini"><span class="ins-k">${esc(ins.goal.label)} goal · train next</span>
+      <b class="ins-groups">${ins.next.map((k) => `<i class="dot pl-${GROUPS.find((g) => g.key === k).plate}"></i>`).join("")} ${esc(labels.join(" + "))}</b>
+      <button class="chip" data-a="pick-goal">Pick exercises</button></section>`;
   }
   function nextCard(small) {
     const ins = muscleInsights();
@@ -4238,7 +4247,7 @@ function webApp() {
     const p = bodyP(), st = bodyStats(), R = S.body.report;
     const busy = S.aiBusy === "body";
     if (S.bodyEdit == null && !bodyBasics()) S.bodyEdit = true;   // an empty profile opens the form, and it stays open until Done
-    const editing = S.bodyEdit === true;
+    const editing = S.bodyEdit === true, full = S.body && S.depth.body === "full";
     const head = `<header class="bar"><h1 class="title">Body</h1><button class="hbtn${busy ? " busy" : ""}" data-a="body-ai" ${busy ? "disabled" : ""}>${busy ? "Thinking…" : R ? "✨ New report" : "✨ AI report"}</button></header>`;
     const bmi = bmiOf(p), vo2 = vo2Of(p), acc = bodyAccuracy(st);
     const tile = (k, v, s, tone) => `<div class="btile"><span class="k">${k}</span><b class="v">${v}</b>${s ? `<span class="s ${tone || ""}">${s}</span>` : ""}</div>`;
@@ -4249,11 +4258,11 @@ function webApp() {
           <div class="btiles">
             ${tile("BMI", bmi ? bmi.v.toFixed(1) : "–", bmi ? bmi.cat : "Add height and weight", bmi ? bmi.tone : "")}
             ${tile("VO2 max", vo2 ? fmtNum(vo2.v) : "–", vo2 ? vo2.cat || "Add age and sex to rate it" : "Add it for cardio advice", vo2 ? vo2.tone : "")}
-            ${p.rhr ? tile("Resting HR", `${p.rhr}`, p.rhr < 60 ? "Athletic" : p.rhr < 80 ? "Normal" : "High", p.rhr < 80 ? "good" : "warn") : ""}
-            ${p.bodyFat ? tile("Body fat", `${fmtNum(p.bodyFat)}%`, "") : ""}
+            ${full && p.rhr ? tile("Resting HR", `${p.rhr}`, p.rhr < 60 ? "Athletic" : p.rhr < 80 ? "Normal" : "High", p.rhr < 80 ? "good" : "warn") : ""}
+            ${full && p.bodyFat ? tile("Body fat", `${fmtNum(p.bodyFat)}%`, "") : ""}
           </div>
-          <div class="acc"><div class="acc-h"><span>Report accuracy</span><b>${acc.pct}%</b></div><div class="acc-bar"><i style="width:${acc.pct}%"></i></div>
-          ${acc.missing.length ? `<button class="acc-more" data-a="body-edit"><b>Add ${acc.missing.slice(0, 2).map((x) => x.label.replace(/^./, (c) => c.toLowerCase())).join(" and ")}</b> · ${esc(acc.missing[0].why)}</button>` : ""}</div>
+          ${!full ? `<button class="acc-line" data-a="body-edit">Report accuracy <b>${acc.pct}%</b>${acc.missing.length ? ` · add ${esc(acc.missing[0].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()))}` : ""}</button>` : `<div class="acc"><div class="acc-h"><span>Report accuracy</span><b>${acc.pct}%</b></div><div class="acc-bar"><i style="width:${acc.pct}%"></i></div>
+          ${acc.missing.length ? `<button class="acc-more" data-a="body-edit"><b>Add ${acc.missing.slice(0, 2).map((x) => x.label.replace(/^./, (c) => c.toLowerCase())).join(" and ")}</b> · ${esc(acc.missing[0].why)}</button>` : ""}</div>`}
         </section>`;
     const chosen = new Set(bodySports().map((x) => x.k));
     const sportsSec = `<h2>Your sports</h2><p class="muted small">Pick what you train for. Each one gets its own path below.</p>
@@ -4261,6 +4270,9 @@ function webApp() {
     const aiPath = (label) => R && R.paths.find((x) => x.sport.toLowerCase() === label.toLowerCase());
     const paths = bodySports().map((x) => {
       const s = sportOf(x.k), a = aiPath(s.label);
+      if (!full) return `<section class="spath short"><div class="sp-h"><span class="sp-i">${s.icon}</span><b>${esc(s.label)}</b>${x.h ? `<span class="muted small">${fmtNum(x.h)} h a week</span>` : ""}${a ? '<span class="sh-ai">✨ AI</span>' : ""}</div>
+        <p>${esc(a ? a.priority : s.focus.replace(/^./, (c) => c.toUpperCase()) + ".")}</p>
+        <button class="chip" data-a="body-build" data-v="${x.k}">Build a ${esc(s.label.toLowerCase())} workout</button></section>`;
       return `<section class="spath"><div class="sp-h"><span class="sp-i">${s.icon}</span><b>${esc(s.label)}</b>${x.h ? `<span class="muted small">${fmtNum(x.h)} h a week</span>` : ""}${a ? '<span class="sh-ai">✨ AI</span>' : ""}</div>
         ${a ? `<p><b>Focus.</b> ${esc(a.priority)}</p><p><b>Your week.</b> ${esc(a.weekly)}</p>${a.lifts.length ? `<p><b>Key exercises.</b> ${esc(a.lifts.join(", "))}</p>` : ""}${a.avoid ? `<p><b>Watch out.</b> ${esc(a.avoid)}</p>` : ""}`
             : `<p><b>Focus.</b> ${esc(s.focus.replace(/^./, (c) => c.toUpperCase()))}.</p><p><b>Key exercises.</b> ${esc(s.lifts.replace(/^./, (c) => c.toUpperCase()))}.</p><p><b>Watch out.</b> ${esc(s.watch)}</p>`}
@@ -4268,11 +4280,18 @@ function webApp() {
     }).join("");
     const risks = bodyRisks(st).map((r) => ({ lvl: r.lvl, title: r.title, text: r.text, ai: false }))
       .concat(R ? R.risks.map((r) => ({ lvl: r.level === "medium" ? "med" : r.level, title: r.title, text: r.detail, ai: true })) : []);
+    const shownRisks = full ? risks : risks.slice(0, 3);
     const riskSec = `<h2>Risks</h2>${risks.length
-      ? `<div class="brisks">${risks.map((r) => `<div class="brisk ${r.lvl}"><i aria-label="${r.lvl === "high" ? "High" : r.lvl === "med" ? "Medium" : "Low"} risk"></i><div><b>${esc(r.title)}</b>${r.ai ? ' <span class="sh-ai">✨ AI</span>' : ""}<p class="muted small">${esc(r.text)}</p></div></div>`).join("")}</div>`
+      ? `<div class="brisks${full ? "" : " short"}">${shownRisks.map((r) => `<div class="brisk ${r.lvl}"><i aria-label="${r.lvl === "high" ? "High" : r.lvl === "med" ? "Medium" : "Low"} risk"></i><div><b>${esc(r.title)}</b>${r.ai ? ' <span class="sh-ai">✨ AI</span>' : ""}${full ? `<p class="muted small">${esc(r.text)}</p>` : ""}</div></div>`).join("")}</div>${!full && risks.length > 3 ? moreLink("body", `${risks.length - 3} more, with details`) : ""}`
       : `<p class="muted">No red flags in your profile or training right now.</p>`}`;
     const stale = R && (R.n !== S.history.sessions.length || (S.body.pAt && S.body.pAt > R.at));
-    const reportSec = R
+    const reportShort = R && `<section class="bcard brep"><div class="sp-h"><span class="sh-ai">✨ AI</span><span class="muted small">${new Date(R.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span></div>
+          <h2>${esc(R.headline)}</h2>
+          ${stale ? `<p class="bstale">Out of date. <button class="link" data-a="body-ai">Update it</button></p>` : ""}
+          ${R.areas.length ? `<div class="bchips">${R.areas.map((x) => `<span class="bst ${x.status}">${esc(x.area)}</span>`).join("")}</div>` : ""}
+          ${R.improvements.length ? `<h3>Improve first</h3><ol class="bimps">${R.improvements.slice(0, 3).map((x) => `<li><b>${esc(x.title)}</b></li>`).join("")}</ol>` : ""}
+          ${moreLink("body", "Full report")}</section>`;
+    const reportSec = R && !full ? reportShort : R
       ? `<section class="bcard brep"><div class="sp-h"><span class="sh-ai">✨ AI</span><span class="muted small">${new Date(R.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}${R.by ? ` · ${esc(R.by)}` : ""}</span></div>
           <h2>${esc(R.headline)}</h2><p>${esc(R.overview)}</p>
           ${stale ? `<p class="bstale">New workouts or profile changes since this report. <button class="link" data-a="body-ai">Update it</button></p>` : ""}
@@ -4286,7 +4305,15 @@ function webApp() {
     const r1 = (v) => (Math.round(v * 10) / 10).toLocaleString();
     const ratio = (a, b) => (b ? `${r1(a / b)} : 1` : a ? "all one side" : "–");
     const pp = st.pull ? st.push / st.pull : null, ul = st.lower ? st.upper / st.lower : null;
-    const train = st.total ? `<h2>Your training</h2>
+    const liftChips = st.lifts.filter((l) => l.x).map((l) => `<span class="bchip"><b>${esc(l.L.label)}</b> ${l.x.toFixed(2)}×${l.level ? ` · ${l.level}` : ""}</span>`).join("");
+    const trainShort = st.total ? `<h2>Your training</h2>
+      <div class="btiles open">
+        ${tile("Workouts a week", r1(st.perWeek), "")}
+        ${tile("Push : pull", ratio(st.push, st.pull), pp == null ? "" : pp > 1.6 ? "Pull more" : pp < 0.6 ? "Push more" : "Balanced", pp == null ? "" : pp > 1.6 || pp < 0.6 ? "warn" : "good")}
+      </div>
+      ${liftChips ? `<h3>Strength × bodyweight</h3><div class="bchips">${liftChips}</div>` : ""}
+      ${moreLink("body", "All numbers and lifts")}` : "";
+    const train = !full ? trainShort : st.total ? `<h2>Your training</h2>
       <div class="btiles open">
         ${tile("Workouts a week", r1(st.perWeek), "last 4 weeks")}
         ${tile("Sets a week", Math.round(st.setsWeek), st.minutes ? `about ${st.minutes} min a workout` : "")}
@@ -4297,10 +4324,15 @@ function webApp() {
         <div class="lifts">${st.lifts.map((l) => `<button class="lift" data-a="open" data-v="${esc(l.id)}"><span><b>${esc(l.L.label)}</b><span class="muted small">${esc(l.name)}${l.db ? ", per dumbbell" : ""}</span></span>
           <span class="blx">${l.weighted ? `<b>${fmtNum(Math.round(l.v))} ${UNIT}</b>${l.x ? `<span class="muted small">${l.x.toFixed(2)}× bodyweight</span>` : ""}` : `<b>${Math.round(l.v)} reps</b>`}${l.level ? `<span class="blvl">${l.level}</span>` : ""}</span></button>`).join("")}</div>` : ""}`
       : `<h2>Your training</h2><p class="muted">Log a few workouts and your balance, load and strength per kilo show up here.</p>`;
-    return head + profile + reportSec + sportsSec + paths + riskSec + train +
-      `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report.</p>`;
+    const showPicker = full || editing || !chosen.size;
+    return head + depthSwitch("body") + profile + (editing ? sportsSec : "") + reportSec + (showPicker && !editing ? sportsSec : chosen.size ? "<h2>Your sports</h2>" : "") + paths + riskSec + train +
+      (full ? `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report.</p>`
+        : `<p class="muted small bfoot">Not medical advice. Your profile stays on this iPhone.</p>`);
   }
 
+  const depthSwitch = (t) => `<div class="seg seg2 depth" role="group" aria-label="How much to show">${["short", "full"].map((d) =>
+    `<button data-a="depth" data-v="${t}:${d}" aria-pressed="${S.depth[t] === d}">${d === "short" ? "Short" : "Full"}</button>`).join("")}</div>`;
+  const moreLink = (t, text) => `<button class="link more-link" data-a="depth" data-v="${t}:full">${esc(text)} ›</button>`;
   function renderProgress() {
     const asc = [...S.history.sessions].sort((a, b) => a.start.localeCompare(b.start));
     const head = `<header class="bar"><h1 class="title">Progress</h1>${asc.length ? nextButton() : ""}</header>`;
@@ -4368,12 +4400,20 @@ function webApp() {
       const now = l.weighted ? `${fmtNum(Math.round(b * 10) / 10)} ${UNIT} est. max` : `${Math.round(b)} reps best set`;
       const delta = Math.abs(diff) < 0.05 ? "no change yet" : `${diff > 0 ? "+" : "−"}${l.weighted ? `${fmtNum(Math.round(Math.abs(diff) * 10) / 10)} ${UNIT}` : `${Math.round(Math.abs(diff))} reps`} since ${new Date(l.pts[0].d).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
       return `<button class="lift" data-a="open" data-v="${esc(l.id)}"><span><b>${esc(l.name)}</b><span class="muted small">${now}, <span class="${diff > 0.05 ? "up" : diff < -0.05 ? "down" : ""}">${delta}</span></span></span>${spark(l.pts)}</button>`;
-    }).join("");
+    });
     const month = asc.filter((s) => { const d = new Date(s.start), n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); });
     const mv = volume(month.flatMap((s) => s.entries));
     const due = [...stats].sort((a, b) => (b.days_since_trained ?? 99) - (a.days_since_trained ?? 99))[0];
     const dueG = GROUPS.find((g) => g.key === due.group);
-    return head + nextCard(false) + `<p class="lead">This month: ${plural(month.length, "workout")}, ${plural(mv.n, "set")}${mv.v ? `, ${fmtNum(mv.v)} ${UNIT} lifted` : ""}.
+    const full = S.depth.progress === "full";
+    if (!full) return head + depthSwitch("progress") + `<p class="lead">This month: ${plural(month.length, "workout")}, ${plural(mv.n, "set")}${mv.v ? `, ${fmtNum(mv.v)} ${UNIT} lifted` : ""}.
+        ${streak >= 2 ? `<b>${streak} weeks in a row.</b>` : ""}</p>` + nextMini() + `
+      <h2>Sets per week</h2>
+      <svg class="weeks" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sets per week for the last 12 weeks, stacked by muscle group">${grid}${bars}</svg>
+      <div class="legend">${GROUPS.map((g) => `<span class="lg"><i class="dot pl-${g.plate}"></i>${g.label}</span>`).join("")}</div>
+      ${top.length ? `<h2>Your lifts</h2><div class="lifts">${liftRows.slice(0, 3).join("")}</div>` : ""}
+      ${moreLink("progress", "Balance, all lifts and goal details")}`;
+    return head + depthSwitch("progress") + nextCard(false) + `<p class="lead">This month: ${plural(month.length, "workout")}, ${plural(mv.n, "set")}${mv.v ? `, ${fmtNum(mv.v)} ${UNIT} lifted` : ""}.
         ${streak ? `${streak >= 2 ? `<b>${streak} weeks in a row</b> with at least one workout.` : "Trained this week."}` : ""}</p>
       <h2>Sets per week</h2>
       <svg class="weeks" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sets per week for the last 12 weeks, stacked by muscle group">${grid}${bars}</svg>
@@ -4381,7 +4421,7 @@ function webApp() {
       <h2>Muscle balance, last 4 weeks</h2>
       <p class="muted small">Working sets per muscle group, and days since you last trained it. Most due: <b>${dueG.label}</b>.</p>
       <div class="balance">${balance}</div>
-      ${top.length ? `<h2>Your lifts</h2><p class="muted small">Best set per workout as an estimated one-rep max (reps for bodyweight moves). Tap one for details.</p><div class="lifts">${liftRows}</div>` : ""}`;
+      ${top.length ? `<h2>Your lifts</h2><p class="muted small">Best set per workout as an estimated one-rep max (reps for bodyweight moves). Tap one for details.</p><div class="lifts">${liftRows.join("")}</div>` : ""}`;
   }
 
   // ------------------------------------------------ next workout + last-workout pill
@@ -5255,6 +5295,14 @@ function webApp() {
       S.body.pAt = new Date().toISOString(); saveBody(); render();
     },
     "body-build": (v) => buildForSport(v),
+    depth: (v) => {   // "progress:full", "body:short": how much each tab shows
+      const [t, d] = String(v).split(":");
+      if (!["progress", "body"].includes(t) || !["short", "full"].includes(d) || S.depth[t] === d) return;
+      flushBody();
+      S.depth[t] = d;
+      send("set", { k: t === "body" ? "depthBody" : "depthProgress", v: d });
+      render();
+    },
     "pick-goal": () => { S.groups = new Set(muscleInsights().next); S.muscle = "all"; S.detailId = null; S.tab = "train"; S.trainView = "list"; render(); },
     "build-next": (v) => {
       const s = S.history.sessions.find((x) => x.id === v);
@@ -6172,6 +6220,20 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .blvl{font-size:calc(11.5px * var(--ts));font-weight:800;color:var(--ink);opacity:.85}
 .btiles.open .btile{background:var(--surface)}
 .bfoot{margin:22px 0 8px}
+.depth{margin:-2px 0 12px}
+.nextmini{background:var(--surface);border-radius:16px;padding:12px 14px;margin:4px 0 14px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.nextmini .ins-k{grid-column:1/-1}
+.nextmini .ins-groups{font-size:calc(18px * var(--ts))}
+.more-link{display:block;margin:10px 0 4px;font-weight:700}
+.acc-line{display:block;margin-top:10px;padding:0;text-align:left;font-size:calc(13px * var(--ts));color:var(--muted)}
+.acc-line b{color:var(--ink)}
+.bchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.bchips .bst{font-size:calc(12.5px * var(--ts));padding:4px 10px}
+.bchip{background:var(--surface);border-radius:999px;padding:6px 11px;font-size:calc(13px * var(--ts));color:var(--muted)}
+.bchip b{color:var(--ink)}
+.spath.short p{margin:4px 0 8px}
+.bimps li b{font-weight:700}
+.brisks.short .brisk{padding:9px 0}
 .nextcard{background:var(--surface);border-radius:16px;padding:12px 14px 14px;margin:6px 0 18px}
 .nextcard h2{margin:0 0 8px}
 .goal-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}

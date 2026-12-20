@@ -4,6 +4,24 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.36.0",
+      "date": "2026-12-20",
+      "title": "Short and Full views",
+      "highlights": [
+        {
+          "icon": "📏",
+          "title": "Short or Full",
+          "text": "Body and Progress open in a short view with just the key points. Switch to Full for every detail; the app remembers your choice per tab."
+        }
+      ],
+      "changes": [
+        "Body, short: BMI and VO2 max, the AI report's headline and top 3 improvements, one line per sport, the top 3 risks and strength as chips",
+        "Progress, short: this month, your goal and what to train next in one line, the sets-per-week chart and your top 3 lifts",
+        "Links at the end of each short section open the Full view"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.35.0",
       "date": "2026-12-20",
       "title": "Body tab",
