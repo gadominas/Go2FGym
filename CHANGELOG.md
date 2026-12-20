@@ -2,6 +2,19 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.34.0 (2026-12-20): The real sky behind your achievement
+
+- 🌤 **Sky theme**: The achievement card's background shows the real sky when you finished: sun, moon or stars.
+- 🌨 **Weather included**: Clouds, rain, snow or fog from the weather at your location, plus a snowy ground in winter.
+- 🌙 **Sun and moon where they were**: The sun at its real height; after dark, the moon in its real phase.
+
+**Changes**
+
+- Achievement card theme 🌤 Sky: the background follows the time you finished, from night through sunrise and daylight to sunset
+- Weather from Open-Meteo (free, no account) at your phone's location, rounded to about 1 km; only the result is saved with the workout, not where you were
+- The header shows the weather, e.g. ❄️ −3° · Vilnius, and the editor says what the sky shows ("light snow · night · moon 86% lit")
+- If Location is off for Scriptable, the card explains how to allow it and keeps working with the other themes
+
 ## 1.33.0 (2026-12-20): QR code to the app
 
 - ▦ **Scan to get Go2FGym**: Achievement cards carry a QR code to the Go2FGym site, so friends can get the app.

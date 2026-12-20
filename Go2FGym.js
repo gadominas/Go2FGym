@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -349,6 +349,17 @@ function settingsState() {
 // Bump when the disclaimer text changes materially, so users accept it again.
 const DISCLAIMER_VERSION = 2;
 
+// Height of the sun above the horizon in degrees (a standard low-precision solar formula; good to about a degree).
+function solarElevation(lat, lon, ms) {
+  const rad = Math.PI / 180, n = ms / 864e5 + 2440587.5 - 2451545.0;
+  const L = (280.46 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * rad;
+  const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, eps = (23.439 - 0.0000004 * n) * rad;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const gmst = ((18.697374558 + 24.06570982441908 * n) % 24) * 15 * rad;
+  const ha = gmst + lon * rad - ra;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
+}
 // Sports items from a Wikipedia "On this day" list: athletes born that day, and sports events.
 const SPORT_RE = /\b(foot(ball|baller)|soccer|athlete|sprinter|runner|marathon|olympi\w*|paralympi\w*|tennis|basketball|baseball|ice hockey|hockey|boxer|boxing|wrestler|wrestling|weightlift\w*|bodybuild\w*|powerlift\w*|swimmer|cyclist|cycling|tour de france|skier|skiing|biathl\w*|ski jump\w*|figure skat\w*|speed skat\w*|gymnast|golfer|cricketer|rugby|racing driver|formula one|motorcycle racer|jockey|volleyball|handball|decathl\w*|heptathl\w*|javelin|pole vault\w*|high jump\w*|long jump\w*|shot put\w*|discus|rower|fencer|judoka|karateka|martial artist|mixed martial|world cup|grand slam|wimbledon|super bowl|stanley cup|world record|gold medal|world champion\w*|bobsle\w*|luge|luger|skeleton racer|biathlete|snowboard\w*|triathl\w*|archer|canoeist|kayaker|darts player|snooker|table tennis|badminton|squash player|curler|equestrian|surfer|skateboarder|basketball player|footballer|grandmaster|chess player|sportsman|sportswoman|sportsperson|athletics)\b/i;
 function sportFacts(arr, kind) {
@@ -1461,6 +1472,36 @@ async function handle(m) {
         if (!b && !e) list = null;   // offline or blocked
       }
       await js(`HG.facts(${J({ sid: p.sid, md: p.md, list })})`);
+      break;
+    }
+    case "sky": {   // the sky over a workout: weather at the phone's location around that time, sun height, sunrise and sunset
+      const out = { sid: p.sid, ok: false };
+      try {
+        Location.setAccuracyToThreeKilometers();
+        const loc = await Location.current();
+        const lat = Math.round(loc.latitude * 100) / 100, lon = Math.round(loc.longitude * 100) / 100;   // ~1 km, only for the weather
+        const at = Number(p.at) || Date.now();
+        const back = Math.min(92, Math.max(0, Math.ceil((Date.now() - at) / 864e5) + 1));
+        const r = new Request(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,weather_code,cloud_cover,is_day,snowfall&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&past_days=${back}&forecast_days=1`);
+        r.timeoutInterval = 15;
+        const w = await r.loadJSON();
+        const H = w.hourly, D = w.daily;
+        let i = 0, best = Infinity;
+        H.time.forEach((t, k) => { const d = Math.abs(t * 1000 - at); if (d < best) { best = d; i = k; } });
+        let j = D.time.findIndex((t, k) => at >= t * 1000 && (k === D.time.length - 1 || at < D.time[k + 1] * 1000));
+        if (j < 0) j = D.time.length - 1;
+        let place = "";
+        try { const g = await Location.reverseGeocode(loc.latitude, loc.longitude); place = (g && g[0] && (g[0].locality || g[0].administrativeArea)) || ""; } catch (e) {}
+        out.ok = true;
+        out.sky = { at, code: H.weather_code[i], temp: H.temperature_2m[i], cloud: H.cloud_cover[i], snow: H.snowfall[i], isDay: H.is_day[i],
+          sunrise: D.sunrise[j] * 1000, sunset: D.sunset[j] * 1000, sunElev: Math.round(solarElevation(lat, lon, at) * 10) / 10, north: lat >= 0, place };
+      } catch (e) { out.error = String((e && e.message) || e); }
+      await js(`HG.sky(${J(out)})`);
+      break;
+    }
+    case "sess-sky": {
+      const x = history.sessions.find((y) => y.id === p.sid);
+      if (x && p.sky) { x.sky = p.sky; saveHistory(history); }
       break;
     }
     case "photo-save": {
@@ -4039,11 +4080,127 @@ function webApp() {
   }
   // ------------------------------------------------ photo card: the user's photo decorated with the session's stats
   const PC = { sid: null, img: null, mode: "photo", layout: "bold", theme: "night", fmt: "45", jokes: [], ji: 0, cap: "",
-    facts: null, fi: 0, factOn: true, factLine: "", factState: "idle", lines: {}, qr: true };
+    facts: null, fi: 0, factOn: true, factLine: "", factState: "idle", lines: {}, qr: true, skyState: "" };
   const FACTS = {};   // date (MM/DD) -> sports facts from Wikipedia, fetched once per run
   // QR code to the Go2FGym site, made once with a QR encoder (version 3, level M): 29 rows of 29 modules, as hex.
   // No QR library ships in the app; if the link ever changes, generate new rows (see docs/RELEASING.md).
   const QR_SITE = { url: "https://gadominas.github.io/Go2FGym/", n: 29, rows: "1fc6d27f,10577e41,1747e15d,174cc45d,175b765d,1043b241,1fd5557f,0005fb00,154a7c12,132051c9,03d288a7,1c832a12,0f6b2bcb,01ba91c9,19f6441b,0429dd0a,01fa59cb,071571cd,177499b3,08991dea,146d1ff0,0012b317,1fca5b5b,1041cf1a,175441f3,174d4937,17528939,1040dd92,1fdebbf3" };
+  // ------------------------------------------------ sky theme: the real sky over the workout (time of day, sun or moon, weather)
+  const moonAge = (ms) => ((((ms - 947182440000) / 864e5) % 29.530588853) + 29.530588853) % 29.530588853;   // days since new moon
+  function skyInfo(sky) {
+    const c = sky.code, e = sky.sunElev, cloud = sky.cloud || 0;
+    const kind = c >= 95 ? "storm" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? "rain"
+      : c === 45 || c === 48 ? "fog" : c === 3 ? "cloudy" : c === 1 || c === 2 ? "partly" : "clear";
+    const label = { storm: "thunderstorm", snow: c === 71 || c === 85 ? "light snow" : c === 75 || c === 86 ? "heavy snow" : "snow", rain: c <= 57 ? "drizzle" : c === 65 || c === 82 ? "heavy rain" : "rain",
+      fog: "fog", cloudy: "overcast", partly: c === 1 ? "mostly clear" : "partly cloudy", clear: "clear sky" }[kind];
+    const am = sky.at < (sky.sunrise + sky.sunset) / 2;
+    const when = e > 6 ? "daylight" : e > -1 ? (am ? "sunrise" : "sunset") : e > -12 ? (am ? "before sunrise" : "after sunset") : "night";
+    const ph = moonAge(sky.at) / 29.530588853, lit = Math.round(((1 - Math.cos(2 * Math.PI * ph)) / 2) * 100);
+    const night = e < -6;
+    const icon = kind === "snow" ? "❄️" : kind === "rain" ? "🌧" : kind === "storm" ? "⛈" : kind === "fog" ? "🌫" : night ? "🌙" : e < 6 ? (am ? "🌅" : "🌇") : kind === "cloudy" ? "☁️" : kind === "partly" ? "⛅" : "☀️";
+    const d = new Date(sky.at), m = d.getMonth();
+    const winter = sky.north === false ? m >= 5 && m <= 7 : m === 11 || m <= 1;
+    return { kind, label, e, cloud, ph, lit, night, icon, when, winter, frost: sky.temp <= 0 };
+  }
+  function skyText(sky) {
+    const i = skyInfo(sky), t = Math.round(sky.temp);
+    return `${sky.place ? sky.place + " · " : ""}${t > 0 ? "+" : t < 0 ? "−" : ""}${Math.abs(t)} °C · ${i.label} · ${i.when}${i.night || i.e < -4 ? ` · moon ${i.lit}% lit` : ""} ${i.icon}`;
+  }
+  function drawSky(c, W, H, sky) {
+    const i = skyInfo(sky), e = i.e;
+    const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+    const mix = (a, b, t) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, k) => Math.round(v + (y[k] - v) * t)).join(",")})`; };
+    const toHex = (rgb) => "#" + rgb.match(/\d+/g).map((v) => (+v).toString(16).padStart(2, "0")).join("");
+    const A = [[-18, "#050816", "#141a38"], [-9, "#141a44", "#3b2a5a"], [-3, "#27306a", "#e07a5f"], [2, "#3e64a8", "#ffb26b"], [10, "#2f78cf", "#8cc8f2"], [40, "#1f6fd1", "#a7d8ff"]];
+    let k = 0; while (k < A.length - 2 && e > A[k + 1][0]) k++;
+    const t = Math.max(0, Math.min(1, (e - A[k][0]) / (A[k + 1][0] - A[k][0])));
+    let top = toHex(mix(A[k][1], A[k + 1][1], t)), bot = toHex(mix(A[k][2], A[k + 1][2], t));
+    const grey = ["cloudy", "rain", "snow", "storm", "fog"].includes(i.kind) ? 0.7 * Math.max(0.5, i.cloud / 100) : i.kind === "partly" ? 0.2 : 0;
+    if (grey) { top = toHex(mix(top, i.night ? "#1a1e26" : "#5f6875", grey)); bot = toHex(mix(bot, i.night ? "#262b35" : "#a3abb5", grey)); }
+    let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top); g.addColorStop(1, bot);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    let seed = Math.floor(sky.at / 36e5) || 7;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    if (e < -6) {   // stars, fewer behind clouds
+      const n = Math.round(150 * (1 - Math.min(0.95, i.cloud / 100)));
+      for (let s2 = 0; s2 < n; s2++) { c.globalAlpha = 0.25 + rnd() * 0.65; c.fillStyle = "#fff"; c.beginPath(); c.arc(rnd() * W, rnd() * H * 0.7, 0.8 + rnd() * 2.2, 0, Math.PI * 2); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    const veiled = ["cloudy", "rain", "snow", "storm", "fog"].includes(i.kind);
+    if (e > -5) {   // the sun, along its arc from sunrise to sunset, as high as it really is
+      const f = Math.max(-0.05, Math.min(1.05, (sky.at - sky.sunrise) / Math.max(1, sky.sunset - sky.sunrise)));
+      const x = W * (0.1 + 0.8 * f), y = H * 0.56 - Math.max(-0.06, e / 55) * H * 0.8, r = 74;
+      const low = e < 6;
+      const gl = c.createRadialGradient(x, y, r * 0.3, x, y, r * (low ? 6 : 4.5));
+      gl.addColorStop(0, low ? "rgba(255,170,90,.75)" : "rgba(255,240,200,.65)"); gl.addColorStop(1, "rgba(255,200,120,0)");
+      c.globalAlpha = veiled ? 0.45 : 1; c.fillStyle = gl; c.fillRect(0, 0, W, H);
+      c.fillStyle = low ? "#ffb04f" : "#fff4c9"; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+    }
+    if (e < -3) {   // the moon, in its real phase
+      const night = 864e5 - Math.max(1, sky.sunset - sky.sunrise);
+      const f = Math.max(0, Math.min(1, (sky.at >= sky.sunset ? sky.at - sky.sunset : sky.at + 864e5 - sky.sunset) / night));
+      const x = W * (0.16 + 0.68 * f), y = H * 0.2 - Math.sin(f * Math.PI) * H * 0.06, r = 58;
+      c.globalAlpha = veiled ? 0.65 : 1;
+      const gl = c.createRadialGradient(x, y, r, x, y, r * 3.2); gl.addColorStop(0, "rgba(230,235,255,.22)"); gl.addColorStop(1, "rgba(230,235,255,0)");
+      c.fillStyle = gl; c.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
+      c.fillStyle = "#f3efe2"; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+      const illum = i.lit / 100, dir = i.ph < 0.5 ? -1 : 1;   // waxing: lit on the right (northern sky)
+      c.fillStyle = "rgba(12,16,34,.9)"; c.beginPath(); c.arc(x + dir * 2 * r * illum * (sky.north === false ? -1 : 1), y, r * 1.02, 0, Math.PI * 2); c.fill();
+      c.restore(); c.globalAlpha = 1;
+    }
+    if (i.cloud > 15 || veiled) {   // clouds
+      const n = Math.round(Math.max(i.cloud, veiled ? 60 : 0) / 11);
+      for (let q = 0; q < n; q++) {
+        const cx = rnd() * W, cy = H * 0.04 + rnd() * H * 0.5, sz = 90 + rnd() * 170;
+        c.fillStyle = i.night ? "rgba(150,160,180,.10)" : "rgba(255,255,255,.18)";
+        for (let b2 = 0; b2 < 5; b2++) { c.beginPath(); c.ellipse(cx + (b2 - 2) * sz * 0.45, cy + (b2 % 2 ? -sz * 0.18 : 0), sz * 0.6, sz * 0.38, 0, 0, Math.PI * 2); c.fill(); }
+      }
+    }
+    if (i.kind === "fog") { c.fillStyle = "rgba(215,220,228,.28)"; c.fillRect(0, 0, W, H); }
+    if (i.kind === "rain" || i.kind === "storm") {
+      c.strokeStyle = "rgba(205,222,255,.33)"; c.lineWidth = 3; c.lineCap = "round";
+      const n = /heavy/.test(i.label) || i.kind === "storm" ? 260 : 160;
+      for (let q = 0; q < n; q++) { const x = rnd() * (W + 200) - 100, y = rnd() * H, l = 34 + rnd() * 44; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l * 0.26, y + l); c.stroke(); }
+    }
+    if (i.kind === "snow") {
+      const n = /heavy/.test(i.label) ? 320 : 200;
+      for (let q = 0; q < n; q++) { c.globalAlpha = 0.45 + rnd() * 0.5; c.fillStyle = "#fff"; c.beginPath(); c.arc(rnd() * W, rnd() * H, 2 + rnd() * 5.5, 0, Math.PI * 2); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    if (i.kind === "snow" || (i.winter && i.frost)) {   // a snowy ground in winter
+      c.fillStyle = "rgba(255,255,255,.16)";
+      c.beginPath(); c.moveTo(0, H); c.lineTo(0, H * 0.93);
+      for (let x = 0; x <= W; x += 60) c.lineTo(x, H * 0.93 - Math.sin(x / 140) * 14 - 8);
+      c.lineTo(W, H); c.closePath(); c.fill();
+    }
+    g = c.createLinearGradient(0, 0, 0, H);   // a veil so the white text reads on any sky
+    g.addColorStop(0, "rgba(0,0,0,.28)"); g.addColorStop(0.5, "rgba(0,0,0,.14)"); g.addColorStop(1, "rgba(0,0,0,.42)");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    return i;
+  }
+  function loadSky(s) {
+    if (s.sky) { PC.skyState = "ready"; skyLine(); return; }
+    PC.skyState = "loading"; skyLine();
+    send("sky", { sid: s.id, at: Date.parse(s.end || s.start) });
+  }
+  function gotSky(p) {
+    const s = S.history.sessions.find((x) => x.id === p.sid);
+    if (!s) return;
+    if (p.ok && p.sky) { s.sky = p.sky; send("sess-sky", { sid: s.id, sky: p.sky }); PC.skyState = "ready"; }
+    else { PC.skyState = "error"; PC.skyErr = p.error || ""; }
+    skyLine();
+    if (PC.sid === s.id) drawCard();
+  }
+  function skyLine() {
+    const el = $("#pc-sky");
+    if (!el) return;
+    const s = S.history.sessions.find((x) => x.id === PC.sid);
+    el.hidden = PC.theme !== "sky";
+    el.innerHTML = PC.skyState === "loading" ? "🌤 Looking up the sky over your workout…"
+      : PC.skyState === "error" ? `Couldn't get your location or the weather. Allow Location for Scriptable in Settings › Privacy. <button class="link small" data-a="sky-retry">Try again</button>`
+      : s && s.sky ? `${esc(skyText(s.sky))}<br><small class="muted">At ${new Date(s.sky.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}, when you finished. Your location is used only to ask for the weather.</small>` : "";
+  }
   function drawQR(c, x, y, size) {
     const n = QR_SITE.n, cell = size / n;
     c.fillStyle = "#0e1116";
@@ -4165,7 +4322,7 @@ function webApp() {
           <canvas id="pc-cv" aria-label="Preview of the ${title.toLowerCase()}"></canvas>
           <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
           <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
-          ${m === "ach" ? `<div class="pc-fact" id="pc-fact"></div><button class="chip pc-qr" data-a="pc-qr" aria-pressed="true">▦ QR code to the app: on</button>` : ""}
+          ${m === "ach" ? `<p class="pc-sky" id="pc-sky" hidden></p><div class="pc-fact" id="pc-fact"></div><button class="chip pc-qr" data-a="pc-qr" aria-pressed="true">▦ QR code to the app: on</button>` : ""}
           <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
           ${m === "photo" ? `<div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div>` : ""}</div>`;
         document.body.appendChild(el);
@@ -4174,7 +4331,7 @@ function webApp() {
         inp.value = PC.cap;
         inp.addEventListener("input", () => { PC.cap = inp.value; drawCard(); });
         el.addEventListener("click", (ev) => { if (ev.target === el) closeCard(); });
-        if (m === "ach") loadFacts(s);
+        if (m === "ach") { loadFacts(s); if (PC.theme === "sky") loadSky(s); }
       }
       pcChips();
       drawCard();
@@ -4194,7 +4351,7 @@ function webApp() {
     const lay = $("#pc-lay"), fmt = $("#pc-fmt");
     const ach = PC.mode === "ach";
     if (lay) lay.innerHTML = ach
-      ? [["night", "🌌 Night"], ["fire", "🔥 Fire"], ["lime", "🟢 Lime"]].map(([k, l]) => `<button data-a="pc-theme" data-v="${k}" aria-pressed="${PC.theme === k}">${l}</button>`).join("")
+      ? [["sky", "🌤 Sky"], ["night", "🌌 Night"], ["fire", "🔥 Fire"], ["lime", "🟢 Lime"]].map(([k, l]) => `<button data-a="pc-theme" data-v="${k}" aria-pressed="${PC.theme === k}">${l}</button>`).join("")
       : [["bold", "Bold"], ["poster", "Poster"], ["mini", "Minimal"]].map(([k, l]) => `<button data-a="pc-layout" data-v="${k}" aria-pressed="${PC.layout === k}">${l}</button>`).join("");
     if (fmt) fmt.innerHTML = (ach ? [["45", "4:5"], ["11", "Square"], ["story", "Story"]] : [["45", "4:5"], ["11", "Square"], ["orig", "Original"]])
       .map(([k, l]) => `<button data-a="pc-fmt" data-v="${k}" aria-pressed="${PC.fmt === k}">${l}</button>`).join("");
@@ -4202,20 +4359,25 @@ function webApp() {
   // Achievement card: no photo. Big numbers, the lift ladder (milestones passed, where you landed, what's next), vs last time.
   function drawAchievement(c, W, H, s, st, h) {
     const { pad, COND, SANS, kgTxt, wrap, rr, brand, shadow } = h;
-    const TH = { night: ["#141a33", "#3a1250", "#ffd23f"], fire: ["#4a0c10", "#d9472a", "#ffe066"], lime: ["#0d2418", "#1d6a3c", "#d9ff4a"] }[PC.theme] || ["#141a33", "#3a1250", "#ffd23f"];
+    const TH = { sky: ["#0b1430", "#243a6b", "#ffe066"], night: ["#141a33", "#3a1250", "#ffd23f"], fire: ["#4a0c10", "#d9472a", "#ffe066"], lime: ["#0d2418", "#1d6a3c", "#d9ff4a"] }[PC.theme] || ["#141a33", "#3a1250", "#ffd23f"];
+    const skyOn = PC.theme === "sky" && s.sky;
     const hi = TH[2], sq = PC.fmt === "11", story = PC.fmt === "story";
     const toU = (k) => (UNIT === "lb" ? k / 0.4536 : k);
     const short = (f) => cap(f[1].replace(/^(a|an) /, ""));
-    let g = c.createLinearGradient(0, 0, W * 0.4, H);
-    g.addColorStop(0, TH[0]); g.addColorStop(1, TH[1]);
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.save(); c.globalAlpha = 0.05; c.fillStyle = "#fff"; c.translate(W * 0.82, H * 0.24);   // light rays
-    for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(1600, -110); c.lineTo(1600, 110); c.closePath(); c.fill(); }
-    c.restore();
+    let skyI = null;
+    if (skyOn) skyI = drawSky(c, W, H, s.sky);
+    else {
+      const g = c.createLinearGradient(0, 0, W * 0.4, H);
+      g.addColorStop(0, TH[0]); g.addColorStop(1, TH[1]);
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.save(); c.globalAlpha = 0.05; c.fillStyle = "#fff"; c.translate(W * 0.82, H * 0.24);   // light rays
+      for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(1600, -110); c.lineTo(1600, 110); c.closePath(); c.fill(); }
+      c.restore();
+    }
     const kgK = UNIT === "lb" ? st.kg * 0.4536 : st.kg;
     let pi = FUN.length - 1;
     while (pi >= 0 && FUN[pi][0] > kgK) pi--;
-    if (pi >= 0) { c.save(); c.globalAlpha = 0.09; c.fillStyle = "#fff"; c.font = `${Math.round(W * 0.6)}px ${SANS}`; c.textAlign = "right"; c.textBaseline = "alphabetic"; c.fillText(FUN[pi][3], W + 60, H * 0.5); c.restore(); }
+    if (pi >= 0 && !skyOn) { c.save(); c.globalAlpha = 0.09; c.fillStyle = "#fff"; c.font = `${Math.round(W * 0.6)}px ${SANS}`; c.textAlign = "right"; c.textBaseline = "alphabetic"; c.fillText(FUN[pi][3], W + 60, H * 0.5); c.restore(); }
     const past = S.history.sessions.filter((x) => x.end && x.start <= s.start).sort((a, b) => a.start.localeCompare(b.start));
     const prev = past.filter((x) => x.id !== s.id).pop();
     const prevKg = prev ? volume(prev.entries).v : null;
@@ -4237,7 +4399,7 @@ function webApp() {
       if (k === "head") {
         brand(pad, y + 44, "left", 48, "#fff");
         c.font = `700 30px ${SANS}`; c.fillStyle = "rgba(255,255,255,.8)"; c.textAlign = "right";
-        c.fillText(`🏆 ${st.date}`, W - pad, y + 42);
+        c.fillText(skyI ? `${skyI.icon} ${Math.round(s.sky.temp) > 0 ? "+" : Math.round(s.sky.temp) < 0 ? "−" : ""}${Math.abs(Math.round(s.sky.temp))}° · ${s.sky.place ? s.sky.place + " · " : ""}${st.date}` : `🏆 ${st.date}`, W - pad, y + 42);
       } else if (k === "cap") {
         c.font = `800 ${sq ? 42 : 54}px ${SANS}`; c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "top"; shadow(true);
         capLines.forEach((l, i) => c.fillText(l, pad, y + i * (sq ? 50 : 66)));
@@ -4830,7 +4992,8 @@ function webApp() {
     "pc-pick": (v) => { const [sid, src] = v.split("|"); send("photo", { sid, src: src || "library" }); },
     "pc-close": () => closeCard(),
     "pc-layout": (v) => { PC.layout = v; drawCard(); pcChips(); },
-    "pc-theme": (v) => { PC.theme = v; drawCard(); pcChips(); },
+    "pc-theme": (v) => { PC.theme = v; if (v === "sky") { const s = S.history.sessions.find((x) => x.id === PC.sid); if (s) loadSky(s); } skyLine(); drawCard(); pcChips(); },
+    "sky-retry": () => { const s = S.history.sessions.find((x) => x.id === PC.sid); if (s) { delete s.sky; loadSky(s); } },
     "ach-open": (v) => openCard(v, null, "ach"),
     "fact-next": () => pickFact(PC.fi + 1),
     "pc-qr": () => { PC.qr = !PC.qr; const b = $(".pc-qr"); if (b) { b.setAttribute("aria-pressed", String(PC.qr)); b.textContent = `▦ QR code to the app: ${PC.qr ? "on" : "off"}`; } drawCard(); },
@@ -4970,6 +5133,7 @@ function webApp() {
     drain() { const o = S.outbox; S.outbox = []; return JSON.stringify(o); },
     photo(p) { openCard(p.sid, p.b64); },
     facts(p) { gotFacts(p); },
+    sky(p) { gotSky(p); },
     onImages(id, arr) { S.pending.delete(id); if (arr && arr.length) { S.imgs[id] = arr; paintImages(id); } },
     onSync(p) {
       S.sync = p;
@@ -5575,6 +5739,8 @@ body.pc-open{overflow:hidden}
 .pcf-ai{color:var(--muted);font-style:normal;white-space:nowrap}
 .pc-fact .chip{align-self:flex-start}
 .pc-qr{align-self:flex-start}
+.pc-sky{margin:0;padding:8px 12px;border-radius:12px;background:var(--surface);font-size:calc(14px * var(--ts));line-height:1.35}
+.pc-sky small{font-size:calc(12px * var(--ts))}
 .pc-btns{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
 .pc-btns button{margin:0}
 body.pc-open #toast{z-index:90}

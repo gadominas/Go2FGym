@@ -4,6 +4,35 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.34.0",
+      "date": "2026-12-20",
+      "title": "The real sky behind your achievement",
+      "highlights": [
+        {
+          "icon": "🌤",
+          "title": "Sky theme",
+          "text": "The achievement card's background shows the real sky when you finished: sun, moon or stars."
+        },
+        {
+          "icon": "🌨",
+          "title": "Weather included",
+          "text": "Clouds, rain, snow or fog from the weather at your location, plus a snowy ground in winter."
+        },
+        {
+          "icon": "🌙",
+          "title": "Sun and moon where they were",
+          "text": "The sun at its real height; after dark, the moon in its real phase."
+        }
+      ],
+      "changes": [
+        "Achievement card theme 🌤 Sky: the background follows the time you finished, from night through sunrise and daylight to sunset",
+        "Weather from Open-Meteo (free, no account) at your phone's location, rounded to about 1 km; only the result is saved with the workout, not where you were",
+        "The header shows the weather, e.g. ❄️ −3° · Vilnius, and the editor says what the sky shows (\"light snow · night · moon 86% lit\")",
+        "If Location is off for Scriptable, the card explains how to allow it and keeps working with the other themes"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.33.0",
       "date": "2026-12-20",
       "title": "QR code to the app",
