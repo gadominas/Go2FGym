@@ -2,6 +2,18 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.34.1 (2026-12-20): The whole card in view
+
+- 👀 **See the whole card**: Logging or adding a set brings the whole exercise into view, below the stats and above the rest timer.
+
+**Changes**
+
+- After ticking, adding or removing a set, the exercise card scrolls gently into full view if any part of it was hidden; a card already in full view stays still
+
+**Fixes**
+
+- The card in progress could stay half hidden under the pinned workout stats after logging a set
+
 ## 1.34.0 (2026-12-20): The real sky behind your achievement
 
 - 🌤 **Sky theme**: The achievement card's background shows the real sky when you finished: sun, moon or stars.

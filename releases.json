@@ -4,6 +4,24 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.34.1",
+      "date": "2026-12-20",
+      "title": "The whole card in view",
+      "highlights": [
+        {
+          "icon": "👀",
+          "title": "See the whole card",
+          "text": "Logging or adding a set brings the whole exercise into view, below the stats and above the rest timer."
+        }
+      ],
+      "changes": [
+        "After ticking, adding or removing a set, the exercise card scrolls gently into full view if any part of it was hidden; a card already in full view stays still"
+      ],
+      "fixes": [
+        "The card in progress could stay half hidden under the pinned workout stats after logging a set"
+      ]
+    },
+    {
       "version": "1.34.0",
       "date": "2026-12-20",
       "title": "The real sky behind your achievement",

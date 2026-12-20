@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.34.0';
+const VERSION = '1.34.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3663,6 +3663,18 @@ function webApp() {
     updateShow();
   }
 
+  // The whole card in view: below the pinned stats header, above the rest timer and the tabs. Scrolls only as far as needed.
+  function revealCard(el) {
+    const bar = document.querySelector("#app .wbar");
+    const top = (bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0) + 8;
+    const tabs = document.getElementById("tabs"), rest = document.getElementById("rest");
+    let bottom = tabs && tabs.offsetHeight ? tabs.getBoundingClientRect().top : window.innerHeight;
+    if (S.rest.end > Date.now()) bottom = Math.min(bottom, rest && !rest.hidden && rest.offsetHeight ? rest.getBoundingClientRect().top : bottom - 86);
+    bottom -= 8;
+    const r = el.getBoundingClientRect();
+    const d = r.height > bottom - top || r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
+    if (Math.abs(d) >= 2) window.scrollBy({ top: d, behavior: "smooth" });
+  }
   // Side-by-side cards: the same height, with their tops (name, notes) matched so the set rows line up too.
   function equalizeDuo() {
     document.querySelectorAll("#app .duo").forEach((d) => {
@@ -4715,6 +4727,7 @@ function webApp() {
         const ref = a.si >= 0 && rows[a.si] ? rows[a.si] : card;
         const d = ref.getBoundingClientRect().top - a.y;
         if (Math.abs(d) >= 1) window.scrollBy(0, d);
+        if (!card.classList.contains("done-row")) revealCard(card.closest(".duo") || card);   // then make sure the whole card shows
       }
     }
     currentKey = key;
