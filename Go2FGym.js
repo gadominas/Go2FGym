@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.34.2';
+const VERSION = '1.34.3';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3483,7 +3483,7 @@ function webApp() {
       <div class="sh-stats">
         <div><b id="sh-kg"></b><span>${UNIT} lifted</span></div><div><b id="sh-sets"></b><span>sets</span></div>
         <div><b id="sh-reps"></b><span>reps</span></div><div><b id="sh-pace"></b><span>${UNIT}/min</span></div></div>
-      <div class="sh-capwrap"><p class="sh-cap" id="sh-cap"></p>${S.ai.hasKey ? `<button class="sh-ai-btn" id="sh-ai-btn" data-a="show-ai" aria-label="New AI caption">✨</button>` : ""}</div>
+      <div class="sh-capwrap"><p class="sh-cap" id="sh-cap"></p>${S.ai.hasKey ? `<button class="sh-ai-btn" id="sh-ai-btn" data-a="show-ai" aria-label="New AI caption"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6z"/><path d="M17.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></button>` : ""}</div>
       <div class="sh-ed" id="sh-ed"></div>`;
     document.body.appendChild(el);
     document.body.classList.add("show-open");
@@ -5407,7 +5407,10 @@ body.show-open{overflow:hidden}
 .sh-cap.in{animation:shcap .5s ease}
 @keyframes shcap{from{opacity:0;transform:translateY(6px)}}
 .sh-ai{display:inline-block;margin-right:6px;padding:2px 6px;border-radius:6px;background:rgba(255,204,0,.2);color:#ffcc00;font-size:11px;vertical-align:2px}
-.sh-ai-btn{flex:none;width:42px;height:42px;border-radius:21px;background:rgba(255,255,255,.12);font-size:20px}
+.sh-ai-btn{flex:none;width:44px;height:44px;padding:0;border-radius:22px;background:rgba(255,255,255,.12);display:grid;place-items:center;align-self:center}
+.sh-ai-btn svg{width:24px;height:24px;fill:#ffd23f;display:block}
+.sh-ai-btn.busy svg{animation:aispin 1s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
 .sh-rest{display:block;font:700 13px/1.1 var(--body);color:#ffcc00;min-height:13px}
 .sh-log{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px;border-radius:14px;background:#2e8b3e;color:#fff;text-align:center;width:100%}
 .sh-log.undo{background:rgba(255,255,255,.14)}
@@ -5760,7 +5763,7 @@ body.pc-open{overflow:hidden}
 .pc-opts .seg{margin:0}
 .pc-caprow{display:flex;gap:8px}
 .pc-caprow input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 calc(15px * var(--ts)) var(--body)}
-.pc-dice{flex:none;width:46px;border-radius:12px;background:var(--surface);font-size:22px}
+.pc-dice{flex:none;width:46px;padding:0;border-radius:12px;background:var(--surface);font-size:22px;line-height:1;display:grid;place-items:center}
 .pc-fact{background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .pc-fact.off .pcf-t{opacity:.45;text-decoration:line-through}
 .pcf-h{display:flex;align-items:center;justify-content:space-between}

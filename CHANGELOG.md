@@ -2,6 +2,15 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.34.3 (2026-12-20): Centred AI button
+
+- ✨ **Tidier AI button**: The ✨ new caption button in the Lift show is centred and a little bigger, and spins while it works.
+
+**Fixes**
+
+- The ✨ button next to the Lift show caption sat off-centre in its circle
+- The 🎲 button in the card editors is centred too
+
 ## 1.34.2 (2026-12-20): The card stays in view
 
 - 👀 **Stays in view after ✓**: Ticking a set keeps the whole card in view, even when the keyboard closes.

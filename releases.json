@@ -4,6 +4,23 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.34.3",
+      "date": "2026-12-20",
+      "title": "Centred AI button",
+      "highlights": [
+        {
+          "icon": "✨",
+          "title": "Tidier AI button",
+          "text": "The ✨ new caption button in the Lift show is centred and a little bigger, and spins while it works."
+        }
+      ],
+      "changes": [],
+      "fixes": [
+        "The ✨ button next to the Lift show caption sat off-centre in its circle",
+        "The 🎲 button in the card editors is centred too"
+      ]
+    },
+    {
       "version": "1.34.2",
       "date": "2026-12-20",
       "title": "The card stays in view",
