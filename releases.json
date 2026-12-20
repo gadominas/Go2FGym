@@ -4,6 +4,36 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.30.0",
+      "date": "2026-12-20",
+      "title": "Achievement cards",
+      "highlights": [
+        {
+          "icon": "🏆",
+          "title": "Achievement card",
+          "text": "A shareable picture of your workout: kg lifted, time, sets, reps. No photo needed."
+        },
+        {
+          "icon": "🪜",
+          "title": "The lift ladder",
+          "text": "Cows, cars, tractors, dinosaurs: what you passed, where you landed, what's next."
+        },
+        {
+          "icon": "📈",
+          "title": "Vs last time",
+          "text": "How much more (or less) you lifted than last time, with your recent workouts as bars."
+        }
+      ],
+      "changes": [
+        "Every workout's Strava section has an Achievement card: kg lifted and what it equals, minutes, sets, reps and exercises",
+        "The lift ladder shows the milestones you passed (✓), a YOU marker where you landed, the next one with kg to go, and the one after",
+        "Vs last time: the change in kg and %, last time's total, and bars for your last six workouts",
+        "Three themes (Night, Fire, Lime) and three shapes (4:5, Square, Story); caption is an achievement line, your AI Strava title or a 🎲 joke",
+        "New milestone: a farm tractor 🚜 at 4,000 kg"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.29.1",
       "date": "2026-12-20",
       "title": "Even side-by-side cards",

@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.29.1';
+const VERSION = '1.30.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3241,7 +3241,7 @@ function webApp() {
     [70, "an adult person", "adult people", "🧍"], [100, "a newborn elephant", "newborn elephants", "🐘"],
     [250, "a baby grand piano", "baby grand pianos", "🎹"], [300, "a grizzly bear", "grizzly bears", "🐻"],
     [650, "a dairy cow", "dairy cows", "🐄"], [1100, "a small car", "small cars", "🚗"], [1500, "a hippo", "hippos", "🦛"],
-    [5500, "an African elephant", "African elephants", "🐘"], [8000, "a T. rex", "T. rexes", "🦖"],
+    [4000, "a farm tractor", "farm tractors", "🚜"], [5500, "an African elephant", "African elephants", "🐘"], [8000, "a T. rex", "T. rexes", "🦖"],
     [11000, "a school bus", "school buses", "🚌"], [36000, "a loaded truck", "loaded trucks", "🚛"], [150000, "a blue whale", "blue whales", "🐋"],
   ];
   function funLine(total) {
@@ -4003,7 +4003,7 @@ function webApp() {
     }).filter(Boolean);
   }
   // ------------------------------------------------ photo card: the user's photo decorated with the session's stats
-  const PC = { sid: null, img: null, layout: "bold", fmt: "45", jokes: [], ji: 0, cap: "" };
+  const PC = { sid: null, img: null, mode: "photo", layout: "bold", theme: "night", fmt: "45", jokes: [], ji: 0, cap: "" };
   function cardStats(s) {
     const v = volume(s.entries);
     let reps = 0;
@@ -4037,24 +4037,34 @@ function webApp() {
     );
     return [...new Set(out)];
   }
-  function openCard(sid, b64) {
+  function openCard(sid, b64, mode) {
     const s = S.history.sessions.find((x) => x.id === sid);
     if (!s) return;
-    const img = new Image();
-    img.onload = () => {
-      PC.sid = sid; PC.img = img;
+    const go = (img) => {
+      const m = mode || (img ? "photo" : "ach");
+      if ($("#pc") && PC.mode !== m) closeCard();
+      PC.sid = sid; PC.img = img; PC.mode = m;
+      if (m === "ach" && !["45", "11", "story"].includes(PC.fmt)) PC.fmt = "45";
+      if (m === "photo" && PC.fmt === "story") PC.fmt = "45";
       if (!$("#pc")) {
-        PC.jokes = cardJokes(s, cardStats(s)); PC.ji = 0; PC.cap = PC.jokes[0];
+        const st = cardStats(s);
+        PC.jokes = cardJokes(s, st);
+        if (m === "ach") {   // the achievement line comes first, after an AI Strava title if there is one
+          const hasAI = Object.values(s.strava || {}).some((x) => x && x.title && !x.basic);
+          PC.jokes.splice(hasAI ? 1 : 0, 0, st.eq ? `Achievement unlocked: ${st.eq.text.replace(/^(A|An) /, (x) => x.toLowerCase())} lifted ${st.eq.emoji}` : "Achievement unlocked: first lift 💪");
+        }
+        PC.ji = 0; PC.cap = PC.jokes[0];
+        const title = m === "ach" ? "Achievement card" : "Photo card";
         const el = document.createElement("div");
         el.id = "pc";
         el.setAttribute("role", "dialog");
-        el.setAttribute("aria-label", "Photo card");
-        el.innerHTML = `<div class="pc-sheet"><div class="pc-head"><b>Photo card</b><button class="pc-x" data-a="pc-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-          <canvas id="pc-cv" aria-label="Preview of the photo card"></canvas>
+        el.setAttribute("aria-label", title);
+        el.innerHTML = `<div class="pc-sheet"><div class="pc-head"><b>${title}</b><button class="pc-x" data-a="pc-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+          <canvas id="pc-cv" aria-label="Preview of the ${title.toLowerCase()}"></canvas>
           <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
           <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
           <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
-          <div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div></div>`;
+          ${m === "photo" ? `<div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div>` : ""}</div>`;
         document.body.appendChild(el);
         document.body.classList.add("pc-open");
         const inp = $("#pc-cap");
@@ -4065,6 +4075,9 @@ function webApp() {
       pcChips();
       drawCard();
     };
+    if (!b64) return go(null);
+    const img = new Image();
+    img.onload = () => go(img);
     img.src = "data:image/jpeg;base64," + b64;
   }
   function closeCard() {
@@ -4075,24 +4088,143 @@ function webApp() {
   }
   function pcChips() {
     const lay = $("#pc-lay"), fmt = $("#pc-fmt");
-    if (lay) lay.innerHTML = [["bold", "Bold"], ["poster", "Poster"], ["mini", "Minimal"]].map(([k, l]) => `<button data-a="pc-layout" data-v="${k}" aria-pressed="${PC.layout === k}">${l}</button>`).join("");
-    if (fmt) fmt.innerHTML = [["45", "4:5"], ["11", "Square"], ["orig", "Original"]].map(([k, l]) => `<button data-a="pc-fmt" data-v="${k}" aria-pressed="${PC.fmt === k}">${l}</button>`).join("");
+    const ach = PC.mode === "ach";
+    if (lay) lay.innerHTML = ach
+      ? [["night", "🌌 Night"], ["fire", "🔥 Fire"], ["lime", "🟢 Lime"]].map(([k, l]) => `<button data-a="pc-theme" data-v="${k}" aria-pressed="${PC.theme === k}">${l}</button>`).join("")
+      : [["bold", "Bold"], ["poster", "Poster"], ["mini", "Minimal"]].map(([k, l]) => `<button data-a="pc-layout" data-v="${k}" aria-pressed="${PC.layout === k}">${l}</button>`).join("");
+    if (fmt) fmt.innerHTML = (ach ? [["45", "4:5"], ["11", "Square"], ["story", "Story"]] : [["45", "4:5"], ["11", "Square"], ["orig", "Original"]])
+      .map(([k, l]) => `<button data-a="pc-fmt" data-v="${k}" aria-pressed="${PC.fmt === k}">${l}</button>`).join("");
+  }
+  // Achievement card: no photo. Big numbers, the lift ladder (milestones passed, where you landed, what's next), vs last time.
+  function drawAchievement(c, W, H, s, st, h) {
+    const { pad, COND, SANS, kgTxt, wrap, rr, brand, shadow } = h;
+    const TH = { night: ["#141a33", "#3a1250", "#ffd23f"], fire: ["#4a0c10", "#d9472a", "#ffe066"], lime: ["#0d2418", "#1d6a3c", "#d9ff4a"] }[PC.theme] || ["#141a33", "#3a1250", "#ffd23f"];
+    const hi = TH[2], sq = PC.fmt === "11", story = PC.fmt === "story";
+    const toU = (k) => (UNIT === "lb" ? k / 0.4536 : k);
+    const short = (f) => cap(f[1].replace(/^(a|an) /, ""));
+    let g = c.createLinearGradient(0, 0, W * 0.4, H);
+    g.addColorStop(0, TH[0]); g.addColorStop(1, TH[1]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.globalAlpha = 0.05; c.fillStyle = "#fff"; c.translate(W * 0.82, H * 0.24);   // light rays
+    for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(1600, -110); c.lineTo(1600, 110); c.closePath(); c.fill(); }
+    c.restore();
+    const kgK = UNIT === "lb" ? st.kg * 0.4536 : st.kg;
+    let pi = FUN.length - 1;
+    while (pi >= 0 && FUN[pi][0] > kgK) pi--;
+    if (pi >= 0) { c.save(); c.globalAlpha = 0.09; c.fillStyle = "#fff"; c.font = `${Math.round(W * 0.6)}px ${SANS}`; c.textAlign = "right"; c.textBaseline = "alphabetic"; c.fillText(FUN[pi][3], W + 60, H * 0.5); c.restore(); }
+    const past = S.history.sessions.filter((x) => x.end && x.start <= s.start).sort((a, b) => a.start.localeCompare(b.start));
+    const prev = past.filter((x) => x.id !== s.id).pop();
+    const prevKg = prev ? volume(prev.entries).v : null;
+    c.font = `800 ${sq ? 42 : 54}px ${SANS}`;
+    const capLines = PC.cap ? wrap(PC.cap, W - pad * 2, 2) : [];
+    const hs = { head: 56, cap: capLines.length * (sq ? 50 : 66), hero: sq ? 250 : 300, stats: sq ? 118 : 132, ladder: sq ? 258 : 290, cmp: prev ? (sq ? 48 : 230) : 0 };
+    const order = ["head", "cap", "hero", "stats", "ladder", "cmp"].filter((k) => hs[k] > 0);
+    const sum = order.reduce((a, k) => a + hs[k], 0);
+    const gap = Math.max(12, Math.min(story ? 120 : 64, (H - pad * 2 - sum) / (order.length - 1)));
+    let y = pad + Math.max(0, (H - pad * 2 - sum - gap * (order.length - 1)) / 2);
+    c.textBaseline = "alphabetic";
+    for (const k of order) {
+      if (k === "head") {
+        brand(pad, y + 44, "left", 48, "#fff");
+        c.font = `700 30px ${SANS}`; c.fillStyle = "rgba(255,255,255,.8)"; c.textAlign = "right";
+        c.fillText(`🏆 ${st.date}`, W - pad, y + 42);
+      } else if (k === "cap") {
+        c.font = `800 ${sq ? 42 : 54}px ${SANS}`; c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "top"; shadow(true);
+        capLines.forEach((l, i) => c.fillText(l, pad, y + i * (sq ? 50 : 66)));
+        shadow(false); c.textBaseline = "alphabetic";
+      } else if (k === "hero") {
+        const base = y + (sq ? 178 : 214);
+        c.textAlign = "left"; c.fillStyle = "#fff"; c.font = `900 ${sq ? 190 : 236}px ${COND}`; shadow(true);
+        c.fillText(kgTxt, pad - 6, base); const kw = c.measureText(kgTxt).width; shadow(false);
+        c.font = `900 ${sq ? 54 : 64}px ${COND}`; c.fillStyle = hi;
+        c.fillText(UNIT.toUpperCase(), pad + kw + 18, base - (sq ? 74 : 92)); c.fillText("LIFTED", pad + kw + 18, base - 18);
+        if (st.eq) { c.font = `800 ${sq ? 44 : 52}px ${SANS}`; c.fillStyle = hi; c.fillText(`= ${st.eq.text} ${st.eq.emoji}`, pad, base + (sq ? 62 : 76)); }
+      } else if (k === "stats") {
+        const cells = [[st.mins ? String(st.mins) : "–", "minutes"], [String(st.sets), "sets"], [String(st.reps), "reps"], [String(st.ex), "exercises"]];
+        const bw = (W - pad * 2 - 3 * 16) / 4, bh = hs.stats;
+        cells.forEach(([v, l], i) => {
+          const x = pad + i * (bw + 16);
+          c.fillStyle = "rgba(255,255,255,.10)"; rr(x, y, bw, bh, 22); c.fill();
+          c.textAlign = "center"; c.fillStyle = "#fff"; c.font = `900 ${sq ? 60 : 68}px ${COND}`; c.fillText(v, x + bw / 2, y + (sq ? 68 : 76));
+          c.fillStyle = "rgba(255,255,255,.7)"; c.font = `700 24px ${SANS}`; c.fillText(l.toUpperCase(), x + bw / 2, y + (sq ? 100 : 112));
+        });
+      } else if (k === "ladder") {
+        c.textAlign = "left"; c.fillStyle = hi; c.font = `800 26px ${SANS}`; c.fillText("THE LIFT LADDER", pad, y + 26);
+        const from = Math.max(0, Math.min(pi - 3, FUN.length - 6));
+        const idx = []; for (let i = from; i < FUN.length && idx.length < 6; i++) { if (i > pi + 2) break; idx.push(i); }
+        const n = idx.length, x0 = pad + 56, x1 = W - pad - 56, ly = y + (sq ? 132 : 146), r = sq ? 44 : 50;
+        const X = (j) => (n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * j) / (n - 1));
+        const jPi = idx.indexOf(pi), jNext = idx.indexOf(pi + 1);
+        const p = pi >= 0 && FUN[pi + 1] ? (kgK - FUN[pi][0]) / (FUN[pi + 1][0] - FUN[pi][0]) : pi < 0 ? kgK / FUN[0][0] : 1;
+        const youX = jNext < 0 ? X(n - 1) : jPi < 0 ? x0 - 40 + (X(jNext) - x0 + 40) * p : X(jPi) + (X(jNext) - X(jPi)) * p;
+        c.lineCap = "round";
+        c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 8; c.setLineDash([2, 16]); c.beginPath(); c.moveTo(x0, ly); c.lineTo(x1, ly); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = hi; c.lineWidth = 10; c.beginPath(); c.moveTo(Math.min(x0, youX), ly); c.lineTo(youX, ly); c.stroke();
+        const lab = (n > 4 ? (W - pad * 2) / n : 200) - 8;
+        const fit = (t, f) => { c.font = f; let u = t; while (u.length > 3 && c.measureText(u).width > lab) u = u.slice(0, -2); return u === t ? t : u.replace(/\s+$/, "") + "…"; };
+        idx.forEach((fi, j) => {
+          const f = FUN[fi], x = X(j), done = fi <= pi, next = fi === pi + 1;
+          c.beginPath(); c.arc(x, ly, r, 0, Math.PI * 2);
+          c.fillStyle = done ? hi : next ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.07)"; c.fill();
+          if (next) { c.strokeStyle = hi; c.lineWidth = 4; c.setLineDash([10, 8]); c.stroke(); c.setLineDash([]); }
+          c.save(); c.globalAlpha = done || next ? 1 : 0.4; c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `${Math.round(r * 1.15)}px ${SANS}`; c.fillText(f[3], x, ly + 3); c.restore();   // emoji take the fill's alpha: keep it opaque
+          if (done) { c.beginPath(); c.arc(x + r * 0.72, ly - r * 0.72, 17, 0, Math.PI * 2); c.fillStyle = "#2ec85a"; c.fill(); c.fillStyle = "#fff"; c.font = `900 20px ${SANS}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✓", x + r * 0.72, ly - r * 0.72 + 1); }
+          c.textBaseline = "alphabetic"; c.textAlign = "center";
+          c.fillStyle = done ? "#fff" : next ? hi : "rgba(255,255,255,.5)";
+          c.font = `800 ${sq ? 24 : 27}px ${SANS}`; c.fillText(`${fmtNum(Math.round(toU(f[0])))} ${UNIT}`, x, ly + r + 36);
+          const sub = next ? `${fmtNum(Math.round(toU(f[0]) - st.kg))} to go` : done || fi === pi + 2 ? short(f) : "";
+          const sf = `${next ? 800 : 600} ${sq ? 20 : 22}px ${SANS}`;
+          c.fillStyle = next ? hi : "rgba(255,255,255,.7)"; c.fillText(fit(sub, sf), x, ly + r + 66);
+        });
+        // you are here
+        c.beginPath(); c.arc(youX, ly, 13, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill(); c.lineWidth = 5; c.strokeStyle = hi; c.stroke();
+        c.font = `900 26px ${COND}`; const yt = "YOU"; const yw = c.measureText(yt).width + 26;
+        const px = Math.max(pad, Math.min(W - pad - yw, youX - yw / 2)), py = ly - r - 50;
+        c.fillStyle = "#fff"; rr(px, py, yw, 36, 18); c.fill();
+        c.beginPath(); c.moveTo(youX - 9, py + 36); c.lineTo(youX + 9, py + 36); c.lineTo(youX, py + 46); c.closePath(); c.fill();
+        c.fillStyle = "#14181c"; c.textAlign = "center"; c.fillText(yt, px + yw / 2, py + 28);
+      } else if (k === "cmp") {
+        const d = st.kg - prevKg, up = d >= 0, pct = prevKg ? Math.round((Math.abs(d) / prevKg) * 100) : 0;
+        const col = up ? "#5ee08a" : "#ff8f8f", when = new Date(prev.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+        c.textAlign = "left";
+        if (sq) {
+          c.font = `800 34px ${SANS}`; c.fillStyle = col;
+          c.fillText(`${up ? "▲" : "▼"} ${up ? "+" : "−"}${fmtNum(Math.round(Math.abs(d)))} ${UNIT} (${pct}%) vs last time, ${when}`, pad, y + 38);
+        } else {
+          c.fillStyle = hi; c.font = `800 26px ${SANS}`; c.fillText("VS LAST TIME", pad, y + 26);
+          c.fillStyle = col; c.font = `900 84px ${COND}`; c.fillText(`${up ? "+" : "−"}${fmtNum(Math.round(Math.abs(d)))} ${UNIT}`, pad, y + 112);
+          c.font = `800 32px ${SANS}`; c.fillText(`${up ? "▲" : "▼"} ${pct}% ${up ? "more" : "less"}`, pad, y + 158);
+          c.fillStyle = "rgba(255,255,255,.75)"; c.font = `600 26px ${SANS}`; c.fillText(`${when}: ${fmtNum(Math.round(prevKg))} ${UNIT}`, pad, y + 198);
+          const bars = past.slice(-6), max = Math.max(...bars.map((x) => volume(x.entries).v), 1);
+          const ax = W / 2 + 30, aw = W - pad - ax, top = y + 20, bh2 = 160, gw = 14, bw = (aw - gw * (bars.length - 1)) / bars.length;
+          bars.forEach((x, i) => {
+            const v = volume(x.entries).v, hh = Math.max(6, (v / max) * bh2), bx = ax + i * (bw + gw), me = x.id === s.id;
+            c.fillStyle = me ? hi : "rgba(255,255,255,.3)"; rr(bx, top + bh2 - hh, bw, hh, Math.min(10, bw / 3)); c.fill();
+            c.fillStyle = me ? hi : "rgba(255,255,255,.65)"; c.font = `${me ? 800 : 600} 20px ${SANS}`; c.textAlign = "center";
+            c.fillText(me ? "TODAY" : new Date(x.start).toLocaleDateString(undefined, { weekday: "short" }).toUpperCase(), bx + bw / 2, top + bh2 + 30);
+          });
+        }
+      }
+      y += hs[k] + gap;
+    }
   }
   function cardData() {
     const cv = $("#pc-cv");
     try { return cv ? cv.toDataURL("image/jpeg", 0.9).split(",")[1] : ""; } catch (e) { return ""; }
   }
   function drawCard() {
-    const cv = $("#pc-cv"), img = PC.img;
+    const cv = $("#pc-cv"), img = PC.img, ach = PC.mode === "ach";
     const s = S.history.sessions.find((x) => x.id === PC.sid);
-    if (!cv || !img || !s) return;
+    if (!cv || !s || (!ach && !img)) return;
     const W = 1080;
-    const H = PC.fmt === "45" ? 1350 : PC.fmt === "11" ? 1080 : Math.max(720, Math.min(1920, Math.round((W * img.naturalHeight) / img.naturalWidth)));
+    const H = PC.fmt === "45" ? 1350 : PC.fmt === "11" ? 1080 : PC.fmt === "story" ? 1920 : Math.max(720, Math.min(1920, Math.round((W * img.naturalHeight) / img.naturalWidth)));
     cv.width = W; cv.height = H;
     const c = cv.getContext("2d");
-    const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);   // cover, centred
-    const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
-    c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    if (!ach) {
+      const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);   // cover, centred
+      const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+      c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
     const st = cardStats(s);
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e04a5a";
     const COND = '"Avenir Next Condensed","AvenirNextCondensed-Heavy","Arial Narrow",sans-serif';
@@ -4119,6 +4251,7 @@ function webApp() {
       c.fillStyle = color; c.fillText(a, x0, y); c.fillStyle = "#b7e34a"; c.fillText(b, x0 + wa, y); c.fillStyle = color; c.fillText(d, x0 + wa + wb, y);
     };
     const pad = 64;
+    if (ach) return drawAchievement(c, W, H, s, st, { pad, accent, COND, SANS, kgTxt, wrap, rr, brand, shadow });
     if (PC.layout === "bold") {
       let g = c.createLinearGradient(0, H * 0.38, 0, H);
       g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.55, "rgba(0,0,0,.62)"); g.addColorStop(1, "rgba(0,0,0,.88)");
@@ -4252,7 +4385,8 @@ function webApp() {
     else body = `<button class="ai-btn" data-a="st-gen" data-v="${esc(s.id)}" ${S.aiBusy ? "disabled" : ""}>✨ Write a ${mode} Strava post</button>`;
     return `<div class="strava"><p class="kicker st-k">Strava post</p>${seg}${body}
       <div class="pc-btn"><span>📸</span><span><b>Photo card</b><small>Your photo with today's stats and a joke on top</small></span></div>
-      <div class="pc-src"><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|library">🖼 Choose photo</button><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|camera">📷 Take photo</button></div></div>`;
+      <div class="pc-src"><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|library">🖼 Choose photo</button><button class="chip" data-a="pc-pick" data-v="${esc(s.id)}|camera">📷 Take photo</button></div>
+      <button class="ach-btn" data-a="ach-open" data-v="${esc(s.id)}"><span class="ach-i">🏆</span><span><b>Achievement card</b><small>What you lifted as a ladder of cows, cars and dinosaurs, what's next, and vs last time. No photo needed.</small></span><span class="ach-go">›</span></button></div>`;
   }
 
   function renderTabs() {
@@ -4557,6 +4691,8 @@ function webApp() {
     "pc-pick": (v) => { const [sid, src] = v.split("|"); send("photo", { sid, src: src || "library" }); },
     "pc-close": () => closeCard(),
     "pc-layout": (v) => { PC.layout = v; drawCard(); pcChips(); },
+    "pc-theme": (v) => { PC.theme = v; drawCard(); pcChips(); },
+    "ach-open": (v) => openCard(v, null, "ach"),
     "pc-fmt": (v) => { PC.fmt = v; drawCard(); pcChips(); },
     "pc-joke": () => { PC.ji = (PC.ji + 1) % PC.jokes.length; const inp = $("#pc-cap"); if (inp) inp.value = PC.jokes[PC.ji]; PC.cap = PC.jokes[PC.ji]; drawCard(); },
     "pc-save": (v) => { const b64 = cardData(); if (b64) send("photo-save", { b64, share: v === "share" }); },
@@ -5263,6 +5399,11 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .tsh-btns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
 .tsh-btns button{margin:0}
 .pc-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;color:var(--ink);text-align:left}
+.ach-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#3a1250,#141a33);color:#fff;text-align:left}
+.ach-i{font-size:30px}
+.ach-btn b{display:block;font-size:calc(15px * var(--ts))}
+.ach-btn small{display:block;margin-top:2px;color:rgba(255,255,255,.75);font-size:calc(12.5px * var(--ts));line-height:1.3}
+.ach-go{margin-left:auto;font-size:26px;opacity:.8}
 .pc-src{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .pc-src .chip{display:flex;justify-content:center;text-align:center;padding:10px 8px;font-weight:700}
 .pc-again{display:flex;justify-content:space-between}

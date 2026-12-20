@@ -2,6 +2,20 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.30.0 (2026-12-20): Achievement cards
+
+- 🏆 **Achievement card**: A shareable picture of your workout: kg lifted, time, sets, reps. No photo needed.
+- 🪜 **The lift ladder**: Cows, cars, tractors, dinosaurs: what you passed, where you landed, what's next.
+- 📈 **Vs last time**: How much more (or less) you lifted than last time, with your recent workouts as bars.
+
+**Changes**
+
+- Every workout's Strava section has an Achievement card: kg lifted and what it equals, minutes, sets, reps and exercises
+- The lift ladder shows the milestones you passed (✓), a YOU marker where you landed, the next one with kg to go, and the one after
+- Vs last time: the change in kg and %, last time's total, and bars for your last six workouts
+- Three themes (Night, Fire, Lime) and three shapes (4:5, Square, Story); caption is an achievement line, your AI Strava title or a 🎲 joke
+- New milestone: a farm tractor 🚜 at 4,000 kg
+
 ## 1.29.1 (2026-12-20): Even side-by-side cards
 
 - ⇆ **Same height**: Side-by-side exercise cards are now the same height, with their set rows lined up.
