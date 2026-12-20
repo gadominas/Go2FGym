@@ -4,6 +4,22 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.29.1",
+      "date": "2026-12-20",
+      "title": "Even side-by-side cards",
+      "highlights": [
+        {
+          "icon": "⇆",
+          "title": "Same height",
+          "text": "Side-by-side exercise cards are now the same height, with their set rows lined up."
+        }
+      ],
+      "changes": [],
+      "fixes": [
+        "Side-by-side exercise cards had different heights when one had a longer note"
+      ]
+    },
+    {
       "version": "1.29.0",
       "date": "2026-12-20",
       "title": "Two exercises, side by side",

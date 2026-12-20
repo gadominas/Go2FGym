@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.29.0';
+const VERSION = '1.29.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3590,6 +3590,16 @@ function webApp() {
     updateShow();
   }
 
+  // Side-by-side cards: the same height, with their tops (name, notes) matched so the set rows line up too.
+  function equalizeDuo() {
+    document.querySelectorAll("#app .duo").forEach((d) => {
+      const tops = [...d.querySelectorAll(".entry-top")];
+      tops.forEach((t) => (t.style.minHeight = ""));
+      const h = Math.max(...tops.map((t) => t.offsetHeight));
+      tops.forEach((t) => (t.style.minHeight = h + "px"));
+    });
+  }
+  window.addEventListener("resize", () => equalizeDuo());
   function renderWorkout() {
     const s = S.session;
     if (!s || !s.entries.length)
@@ -3625,13 +3635,13 @@ function webApp() {
           <input data-in="r" data-ei="${ei}" data-si="${si}" inputmode="numeric" placeholder="0" value="${x.r == null ? "" : esc(x.r)}" aria-label="Set ${si + 1} reps">
           <button class="tick" data-a="done" data-v="${ei}:${si}" aria-label="${x.done ? "Mark set as not done" : "Mark set as done"}">✓</button>
           <button class="x" data-a="rm-set" data-v="${ei}:${si}" aria-label="Remove set ${si + 1}">×</button></div>`).join("");
-      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : ""}" data-ei="${ei}">
+      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : ""}" data-ei="${ei}"><div class="entry-top">
         <p class="entry-status">${statusText(en)}</p>
         <div class="entry-head">${grip}<button class="entry-name" data-a="open" data-v="${esc(en.id)}">${esc(en.name)}</button>
         <button class="pv-btn" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         ${en.between ? `<p class="small between-note">🏃 <b>Between sets:</b> ${esc(en.between)}</p>` : ""}
         ${en.note ? `<p class="small coach-note">✨ ${esc(en.note)}${en.rest ? ` ${en.between ? "Allow" : "Rest"} ${en.rest} s.` : ""}</p>` : ""}
-        ${last ? `<p class="muted small">Last time, ${esc(day(last.date))}: ${esc(fmtSets(last.sets))}</p>` : `<p class="muted small">First time logging this one.</p>`}
+        ${last ? `<p class="muted small">Last time, ${esc(day(last.date))}: ${esc(fmtSets(last.sets))}</p>` : `<p class="muted small">First time logging this one.</p>`}</div>
         <div class="set-row head"><span>Set</span><span>${UNIT}</span><span>Reps</span><span></span><span></span></div>
         ${rows}
         <div class="entry-actions">
@@ -4269,6 +4279,7 @@ function webApp() {
     if (S.consent) renderTabs();
     else $tabs.innerHTML = "";
     updateLast();
+    equalizeDuo();
     if ($("#show")) updateShow();
     window.scrollTo(0, same || (gk && gk.switched) ? y : key.startsWith("detail:") ? 0 : S.scroll[key] || 0);
     currentKey = key;
@@ -5368,8 +5379,9 @@ textarea.search{resize:none;line-height:1.4}
 .set-row.done .tick{background:var(--done);border-color:var(--done);color:#fff}
 .set-row.done input{border-color:transparent;background:transparent}
 .x{height:40px;color:var(--muted);font-size:calc(20px * var(--ts));text-align:center}
-.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start;margin:0 0 12px}
-.entry.half{margin:0;padding:10px 8px 2px;min-width:0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch;margin:0 0 12px}
+.entry.half{margin:0;padding:10px 8px 2px;min-width:0;display:flex;flex-direction:column}
+.half .entry-actions{margin-top:auto}
 .half .drag{display:none}
 .half .entry-status{font-size:calc(10.5px * var(--ts));margin-bottom:0}
 .half .entry-head{gap:4px;align-items:flex-start}

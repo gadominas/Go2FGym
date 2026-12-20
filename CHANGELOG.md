@@ -2,6 +2,14 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.29.1 (2026-12-20): Even side-by-side cards
+
+- ⇆ **Same height**: Side-by-side exercise cards are now the same height, with their set rows lined up.
+
+**Fixes**
+
+- Side-by-side exercise cards had different heights when one had a longer note
+
 ## 1.29.0 (2026-12-20): Two exercises, side by side
 
 - ⇆ **Side by side**: Two exercises in progress sit next to each other, so you see both without scrolling.
