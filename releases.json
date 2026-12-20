@@ -4,6 +4,23 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.32.1",
+      "date": "2026-12-20",
+      "title": "Compact cards",
+      "highlights": [
+        {
+          "icon": "▶️",
+          "title": "Compact cards, preview on the left",
+          "text": "Exercises not started are half the height, with the animated photo on the left."
+        }
+      ],
+      "changes": [
+        "Workout cards not started: animated photo on the left (about 30%), name, last time and sets on the right, smaller buttons; tap the photo for the preview",
+        "Once in progress, the card switches to the full layout"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.32.0",
       "date": "2026-12-20",
       "title": "On this day in sport",

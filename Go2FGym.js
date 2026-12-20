@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.32.0';
+const VERSION = '1.32.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3668,16 +3668,17 @@ function webApp() {
           <button class="tick" data-a="done" data-v="${ei}:${si}" aria-label="${x.done ? "Mark set as not done" : "Mark set as done"}">✓</button>
           <button class="x" data-a="rm-set" data-v="${ei}:${si}" aria-label="Remove set ${si + 1}">×</button></div>`).join("");
       if (!started) want(en.id);
-      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : ""}" data-ei="${ei}" data-id="${esc(en.id)}"><div class="entry-top">
+      const idle = !started;   // not started: compact, the animated preview on the left
+      return `<section class="entry${focus ? " focus" : ""}${started ? " active" : " idle"}" data-ei="${ei}" data-id="${esc(en.id)}">
+        ${idle ? `<button class="stage card-pv" data-frame="play" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><span class="card-pv-i">${esc(initials(en.name))}</span>${imgTag(en.id, 0, "f0")}${imgTag(en.id, 1, "f1")}<span class="card-pv-play" aria-hidden="true">▶</span></button><div class="idle-main">` : ""}<div class="entry-top">
         <p class="entry-status">${statusText(en)}</p>
         <div class="entry-head">${grip}<button class="entry-name" data-a="open" data-v="${esc(en.id)}">${esc(en.name)}</button>
         <button class="pv-btn" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-        ${!started ? `<button class="stage card-pv" data-frame="play" data-a="preview" data-v="${esc(en.id)}" aria-label="Preview ${esc(en.name)}"><span class="card-pv-i">${esc(initials(en.name))}</span>${imgTag(en.id, 0, "f0")}${imgTag(en.id, 1, "f1")}<span class="card-pv-play" aria-hidden="true">▶</span></button>` : ""}
         ${en.between ? `<p class="small between-note">🏃 <b>Between sets:</b> ${esc(en.between)}</p>` : ""}
         ${en.note ? `<p class="small coach-note">✨ ${esc(en.note)}${en.rest ? ` ${en.between ? "Allow" : "Rest"} ${en.rest} s.` : ""}</p>` : ""}
         ${last ? `<p class="muted small">Last time, ${esc(day(last.date))}: ${esc(fmtSets(last.sets))}</p>` : `<p class="muted small">First time logging this one.</p>`}</div>
         <div class="set-row head"><span>Set</span><span>${UNIT}</span><span>Reps</span><span></span><span></span></div>
-        ${rows}
+        ${rows}${idle ? "</div>" : ""}
         <div class="entry-actions">
           <button class="ea-btn ea-rm ea-left${S.armed === "rm" + ei ? " armed" : ""}" data-a="rm-entry" data-v="${ei}" aria-label="${S.armed === "rm" + ei ? "Tap again to remove" : "Remove"} ${esc(en.name)}"><span class="ea-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9L17.5 7M10 11v5.5M14 11v5.5"/></svg></span><span class="ea-t">${S.armed === "rm" + ei ? "Tap again" : "Remove"}</span></button>
           <div class="ea-mid"><button class="ea-btn ea-add" data-a="add-set" data-v="${ei}" aria-label="Add a set to ${esc(en.name)}"><span class="ea-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="ea-t">Add set</span></button>
@@ -5669,7 +5670,30 @@ textarea.search{resize:none;line-height:1.4}
 .half .ea-ic{width:34px;height:34px;border-radius:17px}
 .half .ea-ic svg{width:17px;height:17px}
 .half .ea-t{font-size:calc(9.5px * var(--ts))}
-.card-pv{display:block;width:100%;aspect-ratio:16/9;max-height:210px;margin:8px 0 6px;padding:0;border:0;border-radius:12px;background:#fff;overflow:hidden}
+.card-pv{display:block;width:100%;aspect-ratio:3/4;margin:0;padding:0;border:0;border-radius:12px;background:#fff;overflow:hidden}
+.entry.idle{display:grid;grid-template-columns:30% minmax(0,1fr);column-gap:10px;padding:10px 10px 2px}
+.entry.idle>.card-pv{grid-column:1;grid-row:1;align-self:start;margin-top:2px}
+.idle-main{grid-column:2;grid-row:1;min-width:0}
+.entry.idle>.entry-actions{grid-column:1/-1}
+.idle .entry-status:empty{display:none}
+.idle .pv-btn{display:none}
+.idle .entry-head{align-items:flex-start;gap:4px}
+.idle .drag{width:22px;height:26px;margin-left:-4px}
+.idle .entry-name{font-size:calc(17px * var(--ts));line-height:1.12;padding:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.idle .muted.small{font-size:calc(12px * var(--ts));margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idle .between-note,.idle .coach-note{font-size:calc(12px * var(--ts));margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.idle .set-row{grid-template-columns:14px minmax(0,1fr) minmax(0,1fr) 34px 18px;gap:5px;margin-top:5px}
+.idle .set-row.head{font-size:calc(10.5px * var(--ts));margin-top:6px}
+.idle .set-row.head span:first-child{visibility:hidden}
+.idle .set-row.head span:nth-child(2),.idle .set-row.head span:nth-child(3){text-align:center}
+.idle .set-row .n{font-size:13px}
+.idle .set-row input{font-size:16px;padding:6px 2px;border-radius:7px}
+.idle .tick{height:32px;border-radius:7px;font-size:13px;padding:0}
+.idle .x{height:32px;font-size:16px;padding:0}
+.idle .entry-actions{padding:8px 0 6px}
+.idle .ea-ic{width:32px;height:32px;border-radius:16px}
+.idle .ea-ic svg{width:16px;height:16px}
+.idle .ea-t{font-size:calc(10px * var(--ts))}
 .card-pv img{object-fit:cover;z-index:1}
 .card-pv-i{position:absolute;inset:0;display:grid;place-items:center;font:800 28px var(--display);color:#5a636c}
 .card-pv-play{position:absolute;right:8px;bottom:8px;z-index:2;width:30px;height:30px;border-radius:15px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:30px;text-align:center}

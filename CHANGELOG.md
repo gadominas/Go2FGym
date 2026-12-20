@@ -2,6 +2,15 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.32.1 (2026-12-20): Compact cards
+
+- ▶️ **Compact cards, preview on the left**: Exercises not started are half the height, with the animated photo on the left.
+
+**Changes**
+
+- Workout cards not started: animated photo on the left (about 30%), name, last time and sets on the right, smaller buttons; tap the photo for the preview
+- Once in progress, the card switches to the full layout
+
 ## 1.32.0 (2026-12-20): On this day in sport
 
 - 📅 **A sports fact on your card**: The achievement card adds a real sports fact from that date, made funny by your AI coach.
