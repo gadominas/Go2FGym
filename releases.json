@@ -4,6 +4,23 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.33.0",
+      "date": "2026-12-20",
+      "title": "QR code to the app",
+      "highlights": [
+        {
+          "icon": "▦",
+          "title": "Scan to get Go2FGym",
+          "text": "Achievement cards carry a QR code to the Go2FGym site, so friends can get the app."
+        }
+      ],
+      "changes": [
+        "Achievement cards show a QR code with GET GO2FGYM beside the big number; it opens gadominas.github.io/Go2FGym, where the tour and install steps are",
+        "A big total shrinks to fit beside it; ▦ QR code to the app turns it off"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.32.1",
       "date": "2026-12-20",
       "title": "Compact cards",

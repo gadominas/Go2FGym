@@ -2,6 +2,15 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.33.0 (2026-12-20): QR code to the app
+
+- ▦ **Scan to get Go2FGym**: Achievement cards carry a QR code to the Go2FGym site, so friends can get the app.
+
+**Changes**
+
+- Achievement cards show a QR code with GET GO2FGYM beside the big number; it opens gadominas.github.io/Go2FGym, where the tour and install steps are
+- A big total shrinks to fit beside it; ▦ QR code to the app turns it off
+
 ## 1.32.1 (2026-12-20): Compact cards
 
 - ▶️ **Compact cards, preview on the left**: Exercises not started are half the height, with the animated photo on the left.

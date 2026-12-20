@@ -54,3 +54,17 @@ Temporarily set `VERSION` in your copy of the script lower than the newest entry
 - **Later** closes it, and reopening the app shows nothing for two days. To reset that while testing, run `Keychain.remove('go2fgym-update-snooze')` in a scratch Scriptable script.
 - **Update now** ends on "✓ Done"; reopening the app shows the new version at the bottom of the Train screen.
 - In flight mode the app opens normally with no sheet or error.
+
+## The QR code on achievement cards
+
+Achievement cards carry a QR code to the Go2FGym site (`https://gadominas.github.io/Go2FGym/`). The app has no QR library: the code is stored as 29 hex rows in `QR_SITE` in `Go2FGym.js`. If the link ever changes, make new rows and replace `url` and `rows` (and `n` if the size changes):
+
+```python
+import qrcode   # pip install qrcode
+q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=0)
+q.add_data("https://gadominas.github.io/Go2FGym/"); q.make(fit=True)
+m = q.get_matrix()
+print(len(m), ",".join(format(int("".join("1" if c else "0" for c in r), 2), "0%dx" % ((len(r) + 3) // 4)) for r in m))
+```
+
+Check the result with any QR scanner on a saved card before releasing.

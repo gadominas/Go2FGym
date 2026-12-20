@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.32.1';
+const VERSION = '1.33.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -4039,8 +4039,19 @@ function webApp() {
   }
   // ------------------------------------------------ photo card: the user's photo decorated with the session's stats
   const PC = { sid: null, img: null, mode: "photo", layout: "bold", theme: "night", fmt: "45", jokes: [], ji: 0, cap: "",
-    facts: null, fi: 0, factOn: true, factLine: "", factState: "idle", lines: {} };
+    facts: null, fi: 0, factOn: true, factLine: "", factState: "idle", lines: {}, qr: true };
   const FACTS = {};   // date (MM/DD) -> sports facts from Wikipedia, fetched once per run
+  // QR code to the Go2FGym site, made once with a QR encoder (version 3, level M): 29 rows of 29 modules, as hex.
+  // No QR library ships in the app; if the link ever changes, generate new rows (see docs/RELEASING.md).
+  const QR_SITE = { url: "https://gadominas.github.io/Go2FGym/", n: 29, rows: "1fc6d27f,10577e41,1747e15d,174cc45d,175b765d,1043b241,1fd5557f,0005fb00,154a7c12,132051c9,03d288a7,1c832a12,0f6b2bcb,01ba91c9,19f6441b,0429dd0a,01fa59cb,071571cd,177499b3,08991dea,146d1ff0,0012b317,1fca5b5b,1041cf1a,175441f3,174d4937,17528939,1040dd92,1fdebbf3" };
+  function drawQR(c, x, y, size) {
+    const n = QR_SITE.n, cell = size / n;
+    c.fillStyle = "#0e1116";
+    QR_SITE.rows.split(",").forEach((h, r) => {
+      const bits = h.split("").map((d) => parseInt(d, 16).toString(2).padStart(4, "0")).join("").slice(-n);
+      for (let k = 0; k < n; k++) if (bits[k] === "1") c.fillRect(Math.floor(x + k * cell), Math.floor(y + r * cell), Math.ceil(cell), Math.ceil(cell));
+    });
+  }
   const pad2 = (n) => String(n).padStart(2, "0");
   function factPlain(f) {
     const t = f.text.replace(/\s+/g, " ").trim();
@@ -4154,7 +4165,7 @@ function webApp() {
           <canvas id="pc-cv" aria-label="Preview of the ${title.toLowerCase()}"></canvas>
           <div class="pc-opts"><div class="seg" id="pc-lay"></div><div class="seg" id="pc-fmt"></div></div>
           <div class="pc-caprow"><input id="pc-cap" maxlength="90" aria-label="Caption" autocomplete="off"><button class="pc-dice" data-a="pc-joke" aria-label="Another joke">🎲</button></div>
-          ${m === "ach" ? `<div class="pc-fact" id="pc-fact"></div>` : ""}
+          ${m === "ach" ? `<div class="pc-fact" id="pc-fact"></div><button class="chip pc-qr" data-a="pc-qr" aria-pressed="true">▦ QR code to the app: on</button>` : ""}
           <div class="pc-btns"><button class="primary" data-a="pc-save" data-v="save">Save to Photos</button><button class="secondary" data-a="pc-save" data-v="share">Share…</button></div>
           ${m === "photo" ? `<div class="pc-again"><button class="link small" data-a="pc-again" data-v="library">🖼 Choose another</button><button class="link small" data-a="pc-again" data-v="camera">📷 Take another</button></div>` : ""}</div>`;
         document.body.appendChild(el);
@@ -4233,7 +4244,19 @@ function webApp() {
         shadow(false); c.textBaseline = "alphabetic";
       } else if (k === "hero") {
         const base = y + (sq ? 178 : 214);
-        c.textAlign = "left"; c.fillStyle = "#fff"; c.font = `900 ${sq ? 190 : 236}px ${COND}`; shadow(true);
+        const tile = PC.qr ? (sq ? 176 : 220) : 0;
+        if (tile) {   // QR code to the app's site, in a white tile on the right
+          const tx = W - pad - tile, ty = y + 6, qs = tile - 46;
+          c.fillStyle = "#fff"; rr(tx, ty, tile, tile, 20); c.fill();
+          drawQR(c, tx + (tile - qs) / 2, ty + 12, qs);
+          c.fillStyle = "#0e1116"; c.font = `900 ${sq ? 17 : 19}px ${SANS}`; c.textAlign = "center"; c.fillText("GET GO2FGYM", tx + tile / 2, ty + tile - 12);
+        }
+        c.font = `900 64px ${COND}`; const uw = Math.max(c.measureText(UNIT.toUpperCase()).width, c.measureText("LIFTED").width);
+        let fs = sq ? 190 : 236;
+        c.font = `900 ${fs}px ${COND}`;
+        const avail = W - pad - (tile ? tile + 24 : 0) - (pad - 6) - 18 - uw;
+        if (c.measureText(kgTxt).width > avail) fs = Math.floor((fs * avail) / c.measureText(kgTxt).width);
+        c.textAlign = "left"; c.fillStyle = "#fff"; c.font = `900 ${fs}px ${COND}`; shadow(true);
         c.fillText(kgTxt, pad - 6, base); const kw = c.measureText(kgTxt).width; shadow(false);
         c.font = `900 ${sq ? 54 : 64}px ${COND}`; c.fillStyle = hi;
         c.fillText(UNIT.toUpperCase(), pad + kw + 18, base - (sq ? 74 : 92)); c.fillText("LIFTED", pad + kw + 18, base - 18);
@@ -4810,6 +4833,7 @@ function webApp() {
     "pc-theme": (v) => { PC.theme = v; drawCard(); pcChips(); },
     "ach-open": (v) => openCard(v, null, "ach"),
     "fact-next": () => pickFact(PC.fi + 1),
+    "pc-qr": () => { PC.qr = !PC.qr; const b = $(".pc-qr"); if (b) { b.setAttribute("aria-pressed", String(PC.qr)); b.textContent = `▦ QR code to the app: ${PC.qr ? "on" : "off"}`; } drawCard(); },
     "fact-toggle": () => { PC.factOn = !PC.factOn; factBox(); drawCard(); },
     "fact-retry": () => { const s = S.history.sessions.find((x) => x.id === PC.sid); if (s) loadFacts(s); },
     "pc-fmt": (v) => { PC.fmt = v; drawCard(); pcChips(); },
@@ -5550,6 +5574,7 @@ body.pc-open{overflow:hidden}
 .pcf-t{margin:0;font-size:calc(14px * var(--ts));line-height:1.35}
 .pcf-ai{color:var(--muted);font-style:normal;white-space:nowrap}
 .pc-fact .chip{align-self:flex-start}
+.pc-qr{align-self:flex-start}
 .pc-btns{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
 .pc-btns button{margin:0}
 body.pc-open #toast{z-index:90}
