@@ -4,6 +4,24 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.34.2",
+      "date": "2026-12-20",
+      "title": "The card stays in view",
+      "highlights": [
+        {
+          "icon": "👀",
+          "title": "Stays in view after ✓",
+          "text": "Ticking a set keeps the whole card in view, even when the keyboard closes."
+        }
+      ],
+      "changes": [
+        "After ticking or adding a set, the card is checked again over the next second and when the keyboard closes; if iOS moved the page, the card comes back into full view. Scrolling yourself stops it"
+      ],
+      "fixes": [
+        "Ticking a set right after typing reps could leave the card hidden under the pinned stats"
+      ]
+    },
+    {
       "version": "1.34.1",
       "date": "2026-12-20",
       "title": "The whole card in view",

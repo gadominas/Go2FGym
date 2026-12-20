@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.34.1';
+const VERSION = '1.34.2';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -3675,6 +3675,23 @@ function webApp() {
     const d = r.height > bottom - top || r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
     if (Math.abs(d) >= 2) window.scrollBy({ top: d, behavior: "smooth" });
   }
+  // iOS can move the page after we do (the keyboard closing, the view resizing, photos loading), so the card is checked
+  // again over the next second, unless the user starts scrolling themselves.
+  let revealTs = [], revealAt = 0, revealId = null, touchAt = 0;
+  document.addEventListener("touchstart", () => { touchAt = Date.now(); }, { passive: true, capture: true });
+  document.addEventListener("wheel", () => { touchAt = Date.now(); }, { passive: true, capture: true });
+  function revealNow() {
+    if (!revealId || touchAt > revealAt || Date.now() - revealAt > 1600 || S.tab !== "workout" || S.detailId) return;
+    const el = [...document.querySelectorAll("#app .entry[data-id]")].find((x) => x.dataset.id === revealId);
+    if (el && !el.classList.contains("done-row")) revealCard(el.closest(".duo") || el);
+  }
+  function revealSoon(id) {
+    revealTs.forEach(clearTimeout);
+    revealId = id; revealAt = Date.now();
+    revealNow();
+    revealTs = [250, 650, 1200].map((ms) => setTimeout(revealNow, ms));
+  }
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(revealNow, 60));   // keyboard closing
   // Side-by-side cards: the same height, with their tops (name, notes) matched so the set rows line up too.
   function equalizeDuo() {
     document.querySelectorAll("#app .duo").forEach((d) => {
@@ -4727,7 +4744,7 @@ function webApp() {
         const ref = a.si >= 0 && rows[a.si] ? rows[a.si] : card;
         const d = ref.getBoundingClientRect().top - a.y;
         if (Math.abs(d) >= 1) window.scrollBy(0, d);
-        if (!card.classList.contains("done-row")) revealCard(card.closest(".duo") || card);   // then make sure the whole card shows
+        if (!card.classList.contains("done-row")) revealSoon(a.id);   // then make sure the whole card shows, and keeps showing
       }
     }
     currentKey = key;

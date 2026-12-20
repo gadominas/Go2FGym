@@ -2,6 +2,18 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.34.2 (2026-12-20): The card stays in view
+
+- 👀 **Stays in view after ✓**: Ticking a set keeps the whole card in view, even when the keyboard closes.
+
+**Changes**
+
+- After ticking or adding a set, the card is checked again over the next second and when the keyboard closes; if iOS moved the page, the card comes back into full view. Scrolling yourself stops it
+
+**Fixes**
+
+- Ticking a set right after typing reps could leave the card hidden under the pinned stats
+
 ## 1.34.1 (2026-12-20): The whole card in view
 
 - 👀 **See the whole card**: Logging or adding a set brings the whole exercise into view, below the stats and above the rest timer.
