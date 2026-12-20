@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.36.0';
+const VERSION = '1.37.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -1536,8 +1536,14 @@ async function handle(m) {
       if (Array.isArray(p.list)) { templates = { version: 1, list: p.list.slice(0, 200) }; writeJSON(P.templates, templates); }
       break;
     case "body":   // the Body tab: profile and last AI report, sent whole after each change
-      if (p.body && typeof p.body.profile === "object") { body = { version: 1, profile: p.body.profile, pAt: p.body.pAt || null, report: p.body.report || null }; writeJSON(P.body, body); }
+      if (p.body && typeof p.body.profile === "object") { body = { version: 1, profile: p.body.profile, pAt: p.body.pAt || null, report: p.body.report || null, acts: Array.isArray(p.body.acts) ? p.body.acts.slice(0, 1500) : [] }; writeJSON(P.body, body); }
       break;
+    case "sess-rpe": {   // how hard a past workout felt, 1–10, for training load
+      const x = history.sessions.find((y) => y.id === p.sid);
+      const r = Math.round(+p.rpe);
+      if (x && r >= 1 && r <= 10) { x.rpe = r; saveHistory(history); }
+      break;
+    }
     case "sess-template": {   // a past workout saved as a template counts as its first use
       const x = history.sessions.find((y) => y.id === p.sid);
       if (x) { x.templateId = p.tid || undefined; saveHistory(history); }
@@ -1769,7 +1775,8 @@ function webApp() {
     groups: new Set(), muscle: "all", eq: "all", type: "strength", q: "",
     session: BOOT.draft || null,
     templates: Array.isArray(BOOT.templates) ? BOOT.templates : [],
-    body: BOOT.body && BOOT.body.profile && typeof BOOT.body.profile === "object" ? { profile: BOOT.body.profile, pAt: BOOT.body.pAt || null, report: BOOT.body.report || null } : { profile: {}, pAt: null, report: null },
+    body: BOOT.body && BOOT.body.profile && typeof BOOT.body.profile === "object" ? { profile: BOOT.body.profile, pAt: BOOT.body.pAt || null, report: BOOT.body.report || null, acts: Array.isArray(BOOT.body.acts) ? BOOT.body.acts : [] } : { profile: {}, pAt: null, report: null, acts: [] },
+    actForm: null,
     bodyEdit: null,
     depth: { progress: CFG.depth && CFG.depth.progress === "full" ? "full" : "short", body: CFG.depth && CFG.depth.body === "full" ? "full" : "short" },
     imgs: {}, pending: new Set(), queue: new Set(),
@@ -3828,6 +3835,7 @@ function webApp() {
       ${open ? `<div class="sess-body">${s.entries.map((en) => `<div class="sess-ex">
           <button class="entry-name" data-a="open" data-v="${esc(en.id)}">${esc(en.name)}</button>
           <span class="muted small">${esc(fmtSets(en.sets))}</span></div>`).join("")}
+        ${rpeRow(s)}
         ${renderAnalysis(s)}
         ${sessionsDesc()[0] && sessionsDesc()[0].id === s.id ? nextCard(true) : ""}
         ${renderStrava(s)}
@@ -4060,7 +4068,9 @@ function webApp() {
     const p = bodyP(), out = [];
     const add = (lvl, title, text) => out.push({ lvl, title, text });
     const sp = bodySports();
-    if (st.acwr && st.acwr > 1.5) add("med", "Training load jumped",
+    const L = loadStats(), useLoad = L.acts > 0 || L.items.some((x) => x.k === "gym" && !x.est);   // once effort is known, load replaces set counts
+    if (useLoad) loadRisks(L, add);
+    if (!useLoad && st.acwr && st.acwr > 1.5) add("med", "Training load jumped",
       `${plural(st.acute, "set")} in the last 7 days, about ${(Math.round(st.acwr * 10) / 10).toLocaleString()}× your usual week. Big jumps are when strains happen; keep next week nearer ${Math.round(st.chronic * 1.2)} sets.`);
     if (st.n7 >= 6) add("med", "Hardly any rest days", `${plural(st.n7, "workout")} in 7 days. Muscles grow and tendons adapt on rest days; take at least one or two a week.`);
     if (st.push >= 16 && st.push > 1.6 * Math.max(1, st.pull)) add("med", "Much more pushing than pulling",
@@ -4131,6 +4141,7 @@ function webApp() {
     "Base everything on their profile, the sports they do and their logged training. Be specific: name muscle groups, exercises, sets, reps and weeks, and use their numbers.",
     "Give one sport_paths entry for each sport in sport_profiles, using the sport's name exactly as given; if the list is empty, give one path for their app goal. Each sport needs different priorities, volume and timing around its sessions (for example no heavy legs the day before a long run).",
     "risks: only real ones that the data supports (imbalances, load jumps, recovery, age, BMI, waist, resting heart rate, injuries they mention). This is not a diagnosis; when something needs a doctor or physio, say so plainly. Don't repeat app_flags word for word, but you may confirm or refine them.",
+    "training_load scores every session, gym or sport, as minutes × effort (1–10); use it to judge total load, recovery and the easy/hard balance (about 80% easy for endurance), and say if they should rate more gym workouts.",
     "BMI and VO2 max ratings are rough; say when body fat or waist would tell more. more_data: up to 3 measurements that would improve the next report most, and why.",
     "Plain, friendly English, short sentences, no markdown. Weights in the unit given.",
   ].join(" ");
@@ -4181,6 +4192,7 @@ function webApp() {
         load_last_7_days_vs_usual_week: st.acwr ? r1(st.acwr) : null, total_sets_per_week_last_12_weeks: weekly,
         key_lifts: st.lifts.map((l) => ({ exercise: l.name, best: l.weighted ? `${r1(l.v)} ${UNIT} est. 1RM${l.db ? " per dumbbell" : ""}` : `${Math.round(l.v)} reps`, x_bodyweight: l.x ? Math.round(l.x * 100) / 100 : null, level: l.level })),
       },
+      training_load: loadInput(loadStats()),
       app_flags: bodyRisks(st).map((r) => r.title),
       equipment: libEquipment().map((q) => EQ_LABEL[q] || q),
     };
@@ -4243,6 +4255,151 @@ function webApp() {
       </div>
       <button class="hbtn bf-done" data-a="body-edit">Done</button>`;
   }
+  // ------------------------------------------------ training load across sports: minutes × effort (session RPE, 1–10)
+  const RPE_WORD = ["", "very easy", "easy", "moderate", "somewhat hard", "hard", "hard", "very hard", "very hard", "near max", "max"];
+  const GYM_RPE = 6;   // a gym workout nobody rated counts as "hard"
+  const LOAD_COLORS = ["#e8384f", "#3b82f6", "#22a559", "#f59e0b", "#a855f7", "#14b8a6", "#ec4899", "#94a3b8"];
+  const actSport = (k) => (k === "gym" ? { key: "gym", icon: "🏋️", label: "Gym" } : sportOf(k) || { key: "other", icon: "➕", label: "Other" });
+  const sumOf = (a) => a.reduce((x, y) => x + y, 0);
+  function loadItems(days) {
+    const since = Date.now() - days * 864e5, out = [];
+    S.history.sessions.forEach((s) => {
+      const t = Date.parse(s.start);
+      if (t < since) return;
+      const min = s.end ? Math.max(5, Math.min(240, minutesBetween(s.start, s.end))) : 45;
+      out.push({ k: "gym", t, min, rpe: s.rpe || GYM_RPE, est: !s.rpe, id: s.id });
+    });
+    (S.body.acts || []).forEach((a) => { const t = Date.parse(a.d); if (t >= since) out.push({ k: a.k, t, min: a.min, rpe: a.rpe, id: a.id, act: true }); });
+    return out.map((x) => ({ ...x, load: Math.round(x.min * x.rpe) })).sort((a, b) => b.t - a.t);
+  }
+  function loadStats() {
+    const D = 864e5, today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const items = loadItems(130);
+    const daily = new Array(120).fill(0);   // [0] is 119 days ago, [119] is today
+    items.forEach((x) => { const d = new Date(x.t); d.setHours(0, 0, 0, 0); const i = 119 - Math.round((today - d) / D); if (i >= 0 && i < 120) daily[i] += x.load; });
+    let ctl = 0, atl = 0;   // fitness (42-day average) and fatigue (7-day average), as in the fitness–fatigue model
+    daily.forEach((l) => { ctl += (l - ctl) / 42; atl += (l - atl) / 7; });
+    const last7 = daily.slice(-7), acute = sumOf(last7), chronic = sumOf(daily.slice(-35, -7)) / 4;
+    const mean = acute / 7, sd = Math.sqrt(last7.reduce((a, l) => a + (l - mean) ** 2, 0) / 7);
+    const monotony = acute > 0 ? Math.min(9.9, sd > 0 ? mean / sd : 9.9) : null;   // Foster: mean ÷ spread of daily load
+    const ws = weekStart(new Date());
+    const weeks = Array.from({ length: 8 }, (_, i) => { const a = new Date(ws); a.setDate(a.getDate() - 7 * (7 - i)); const b = new Date(a); b.setDate(b.getDate() + 7); return { a, b, by: {}, total: 0 }; });
+    items.forEach((x) => { const w = weeks.find((y) => x.t >= +y.a && x.t < +y.b); if (w) { w.by[x.k] = (w.by[x.k] || 0) + x.load; w.total += x.load; } });
+    const zone = { easy: 0, mod: 0, hard: 0 };   // minutes by effort, sports other than the gym, last 4 weeks
+    items.filter((x) => x.act && x.t >= Date.now() - 28 * D).forEach((x) => { zone[x.rpe <= 4 ? "easy" : x.rpe <= 6 ? "mod" : "hard"] += x.min; });
+    const zMin = zone.easy + zone.mod + zone.hard;
+    const formRel = ctl >= 15 ? (ctl - atl) / ctl : null;
+    const formWord = formRel == null ? "Too early" : formRel > 0.1 ? "Fresh" : formRel > -0.1 ? "Steady" : formRel > -0.3 ? "Building" : "Very tired";
+    return {
+      items, acute, chronic, acwr: chronic >= 150 ? acute / chronic : null, monotony, strain: monotony == null ? null : acute * monotony,
+      ctl, atl, formRel, formWord, weeks, zone, zMin, easyPct: zMin ? Math.round((100 * zone.easy) / zMin) : null,
+      acts: (S.body.acts || []).length, unrated: items.filter((x) => x.k === "gym" && x.est).length,
+    };
+  }
+  function loadRisks(L, add) {
+    if (L.acwr && L.acwr > 1.5) add("med", "Training load jumped",
+      `This week's load is ${Math.round(L.acwr * 100)}% of your usual week, counting all your sports. Big jumps are when strains happen; keep next week closer to ${fmtNum(Math.round(L.chronic * 1.2))}.`);
+    else if (L.formRel != null && L.formRel < -0.3) add("med", "Fatigue well above fitness", "Your last week was much harder than your recent average. Plan a few easier days so it turns into fitness.");
+    if (L.monotony != null && L.monotony > 2 && L.acute >= 1000) add("med", "Same load every day",
+      `Monotony ${L.monotony.toFixed(1)} (above 2 is high). Weeks without clearly easy days are linked to illness and overtraining; alternate hard and easy days.`);
+    if (L.zMin >= 150 && L.easyPct < 70) add("med", "Too few easy sessions",
+      `Only ${L.easyPct}% of your sport minutes in 4 weeks were easy (effort 1–4). Endurance athletes usually keep about 80% easy and 20% hard; most of yours sit in the middle.`);
+  }
+  function loadInput(L) {
+    return {
+      how: "load = minutes × effort 1–10 (session RPE); gym workouts not rated count as 6",
+      this_week: L.acute, usual_week: Math.round(L.chronic), last_week_vs_usual: L.acwr ? Math.round(L.acwr * 100) / 100 : null,
+      monotony_7d: L.monotony == null ? null : Math.round(L.monotony * 10) / 10, fitness_42d: Math.round(L.ctl), fatigue_7d: Math.round(L.atl), form: L.formWord,
+      weekly_load_by_sport_8_weeks: L.weeks.map((w) => Object.fromEntries(Object.entries(w.by).map(([k, v]) => [actSport(k).label, v]))),
+      sport_minutes_last_4_weeks_by_effort: { easy_1_to_4: L.zone.easy, moderate_5_to_6: L.zone.mod, hard_7_to_10: L.zone.hard },
+      unrated_gym_workouts: L.unrated,
+    };
+  }
+  function rpeButtons(action, idp, cur) {
+    return `<div class="rpe-btns" role="group" aria-label="Effort from 1 to 10">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) =>
+      `<button data-a="${action}" data-v="${idp}${n}" aria-pressed="${cur === n}" aria-label="${n}, ${RPE_WORD[n]}">${n}</button>`).join("")}</div>`;
+  }
+  function rpeRow(s) {   // in an open workout on History
+    const min = s.end ? Math.max(5, Math.min(240, minutesBetween(s.start, s.end))) : 45;
+    return `<div class="rpe"><span class="ins-k">How hard was it?</span>${rpeButtons("sess-rpe", `${esc(s.id)}:`, s.rpe)}
+      <span class="muted small">${s.rpe ? `${s.rpe}/10, ${RPE_WORD[s.rpe]}. Load ${fmtNum(min * s.rpe)} (${min} min × ${s.rpe}).` : `Not rated yet, so it counts as ${GYM_RPE}. Rate it to compare with your other sports.`}</span></div>`;
+  }
+  function actForm() {
+    const F = S.actForm, chosen = bodySports().map((x) => x.k);
+    const keys = F.all || !chosen.length ? SPORTS.map((x) => x.key).concat("other") : chosen;
+    const today = ymd(new Date());
+    return `<section class="bcard actform"><h3>Add activity</h3>
+      <div class="goal-chips wrap" role="group" aria-label="Sport">${keys.map((k) => { const s = actSport(k);
+        return `<button class="goal-chip" data-a="af-sport" data-v="${k}" aria-pressed="${F.k === k}"><span>${s.icon}</span>${esc(s.label)}</button>`; }).join("")}
+        ${F.all || !chosen.length ? "" : `<button class="goal-chip" data-a="af-all">Other…</button>`}</div>
+      <div class="bform"><label class="bf"><span>Day</span><input id="af-day" type="date" max="${today}" value="${esc(F.day || today)}"></label>
+        <label class="bf"><span>Minutes</span><input id="af-min" type="text" inputmode="numeric" value="${esc(F.min || "")}" placeholder="e.g. 45"></label></div>
+      <p class="af-q"><b>How hard?</b> <span class="muted small">${F.rpe ? `${F.rpe}, ${RPE_WORD[F.rpe]}` : "1 very easy · 5 hard · 10 max"}</span></p>
+      ${rpeButtons("af-rpe", "", F.rpe)}
+      <div class="row af-btns"><button class="primary" data-a="af-save">Save</button><button class="link" data-a="af-cancel">Cancel</button></div>
+    </section>`;
+  }
+  function afFlush() {
+    if (!S.actForm) return;
+    const m = $("#af-min"), d = $("#af-day");
+    if (m) S.actForm.min = m.value;
+    if (d) S.actForm.day = d.value;
+  }
+  function afSave() {
+    afFlush();
+    const F = S.actForm;
+    if (!F.k) return toast("Pick a sport first.", true);
+    const min = num(F.min);
+    if (!min || min < 5 || min > 600) return toast("Minutes should be between 5 and 600.", true);
+    if (!F.rpe) return toast("Tap how hard it was, from 1 to 10.", true);
+    const today = ymd(new Date()), day = /^\d{4}-\d{2}-\d{2}$/.test(F.day || "") ? F.day : today;
+    if (day > today) return toast("That day is in the future.", true);
+    const [y, mo, dd] = day.split("-").map(Number);
+    const d = day === today ? new Date() : new Date(y, mo - 1, dd, 12);
+    if (Date.now() - d > 400 * 864e5) return toast("Pick a day in the last year.", true);
+    S.body.acts = [{ id: "a" + Date.now().toString(36), k: F.k, d: d.toISOString(), min: Math.round(min), rpe: F.rpe }].concat(S.body.acts || []).slice(0, 1500);
+    S.actForm = null;
+    saveBody();
+    toast(`${actSport(F.k).label} added: load ${fmtNum(Math.round(min) * F.rpe)}`);
+    render();
+  }
+  function loadChart(L) {
+    const keys = [...new Set(L.weeks.flatMap((w) => Object.keys(w.by)))].sort((a, b) => (a === "gym" ? -1 : b === "gym" ? 1 : a.localeCompare(b)));
+    const col = (k) => LOAD_COLORS[keys.indexOf(k) % LOAD_COLORS.length];
+    const W = 336, H = 130, padL = 30, padB = 18, bw = (W - padL) / 8, max = Math.max(500, ...L.weeks.map((w) => w.total));
+    const yS = (v) => ((H - padB - 6) * v) / max;
+    const bars = L.weeks.map((w, i) => {
+      let y = H - padB;
+      const x = padL + i * bw + bw * 0.18;
+      return keys.map((k) => { const h = yS(w.by[k] || 0); if (!h) return ""; y -= h; return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" fill="${col(k)}"/>`; }).join("") +
+        (i % 2 === 1 ? `<text class="ax" x="${(x + bw * 0.32).toFixed(1)}" y="${H - 4}" text-anchor="middle">${i === 7 ? "Now" : w.a.toLocaleDateString(undefined, { day: "numeric", month: "numeric" })}</text>` : "");
+    }).join("");
+    const grid = [0, Math.round(max / 2), Math.round(max)].map((t) => `<line class="gl" x1="${padL}" x2="${W}" y1="${(H - padB - yS(t)).toFixed(1)}" y2="${(H - padB - yS(t)).toFixed(1)}"/><text class="ax" x="${padL - 4}" y="${(H - padB - yS(t) + 3).toFixed(1)}" text-anchor="end">${t >= 1000 ? `${Math.round(t / 100) / 10}k` : t}</text>`).join("");
+    return `<svg class="weeks" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly training load for 8 weeks, stacked by sport">${grid}${bars}</svg>
+      <div class="legend">${keys.map((k) => `<span class="lg"><i class="dot" style="background:${col(k)}"></i>${esc(actSport(k).label)}</span>`).join("")}</div>`;
+  }
+  function loadSection(full) {
+    const L = loadStats();
+    const tile = (k, v, s, tone) => `<div class="btile"><span class="k">${k}</span><b class="v">${v}</b>${s ? `<span class="s ${tone || ""}">${s}</span>` : ""}</div>`;
+    const pct = L.acwr ? Math.round(L.acwr * 100) : null;
+    const wk = tile("This week", fmtNum(L.acute), pct == null ? "minutes × effort" : `${pct}% of a usual week`, pct == null ? "" : pct > 150 ? "warn" : pct < 60 ? "warn" : "good");
+    const form = tile("Form", L.formWord, L.formRel == null ? "needs a few weeks of data" : full ? `fitness ${Math.round(L.ctl)} · fatigue ${Math.round(L.atl)}` : "", L.formWord === "Very tired" ? "bad" : L.formWord === "Fresh" || L.formWord === "Steady" ? "good" : "");
+    const split = L.zMin ? tile("Easy : hard", `${L.easyPct} : ${100 - L.easyPct}`, "aim for 80 : 20", L.easyPct >= 75 ? "good" : "warn") : "";
+    const mono = full && L.monotony != null ? tile("Monotony", L.monotony.toFixed(1), L.monotony > 2 ? "same every day" : "varied enough", L.monotony > 2 ? "warn" : "good") : "";
+    const head = `<h2>Training load</h2>${full ? `<p class="muted small">Every session, gym or sport, scored as minutes × effort (1–10), so you can compare them. ${L.unrated ? `${plural(L.unrated, "gym workout")} not rated yet count as ${GYM_RPE}; rate them on History.` : ""}</p>` : ""}`;
+    if (!L.items.length && !S.actForm) return head + `<p class="muted">Log workouts or add your runs and rides to see your load.</p><button class="chip" data-a="act-new">+ Add activity</button>`;
+    const zbar = full && L.zMin ? `<h3>Easy and hard, last 4 weeks</h3><p class="muted small">${plural(L.zMin, "minute")} of sport, by effort: easy 1–4, moderate 5–6, hard 7–10.</p>
+      <div class="zbar" role="img" aria-label="Easy ${L.easyPct}%"><i class="z1" style="width:${(100 * L.zone.easy) / L.zMin}%"></i><i class="z2" style="width:${(100 * L.zone.mod) / L.zMin}%"></i><i class="z3" style="width:${(100 * L.zone.hard) / L.zMin}%"></i><b style="left:80%"></b></div>
+      <div class="zlab muted small"><span>Easy ${Math.round((100 * L.zone.easy) / L.zMin)}%</span><span>Moderate ${Math.round((100 * L.zone.mod) / L.zMin)}%</span><span>Hard ${Math.round((100 * L.zone.hard) / L.zMin)}%</span></div>` : "";
+    const recent = full ? `<h3>Recent sessions</h3><div class="alist">${L.items.slice(0, 8).map((x) => { const s = actSport(x.k);
+      return `<div class="arow"><span class="sp-i">${s.icon}</span><span class="a-m"><b>${esc(s.label)}</b><span class="muted small">${esc(new Date(x.t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))} · ${x.min} min · effort ${x.rpe}${x.est ? " (not rated)" : ""}</span></span>
+        <b class="a-l">${fmtNum(x.load)}</b>${x.act ? `<button class="link danger${S.armed === "act" + x.id ? " armed" : ""}" data-a="act-del" data-v="${esc(x.id)}" aria-label="Delete">${S.armed === "act" + x.id ? "Delete?" : "✕"}</button>` : ""}</div>`; }).join("")}</div>` : "";
+    return head + `<div class="btiles open">${wk}${form}${split}${mono}</div>` +
+      (S.actForm ? actForm() : `<button class="chip add-act" data-a="act-new">+ Add activity</button>`) +
+      (full && L.items.length ? `<h3>Load per week</h3>${loadChart(L)}` : "") + zbar + recent;
+  }
+
   function renderBody() {
     const p = bodyP(), st = bodyStats(), R = S.body.report;
     const busy = S.aiBusy === "body";
@@ -4325,7 +4482,7 @@ function webApp() {
           <span class="blx">${l.weighted ? `<b>${fmtNum(Math.round(l.v))} ${UNIT}</b>${l.x ? `<span class="muted small">${l.x.toFixed(2)}× bodyweight</span>` : ""}` : `<b>${Math.round(l.v)} reps</b>`}${l.level ? `<span class="blvl">${l.level}</span>` : ""}</span></button>`).join("")}</div>` : ""}`
       : `<h2>Your training</h2><p class="muted">Log a few workouts and your balance, load and strength per kilo show up here.</p>`;
     const showPicker = full || editing || !chosen.size;
-    return head + depthSwitch("body") + profile + (editing ? sportsSec : "") + reportSec + (showPicker && !editing ? sportsSec : chosen.size ? "<h2>Your sports</h2>" : "") + paths + riskSec + train +
+    return head + depthSwitch("body") + profile + (editing ? sportsSec : "") + reportSec + (showPicker && !editing ? sportsSec : chosen.size ? "<h2>Your sports</h2>" : "") + paths + loadSection(full) + riskSec + train +
       (full ? `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report.</p>`
         : `<p class="muted small bfoot">Not medical advice. Your profile stays on this iPhone.</p>`);
   }
@@ -5295,6 +5452,21 @@ function webApp() {
       S.body.pAt = new Date().toISOString(); saveBody(); render();
     },
     "body-build": (v) => buildForSport(v),
+    "sess-rpe": (v) => {
+      const i = String(v).lastIndexOf(":"), id = String(v).slice(0, i), r = +String(v).slice(i + 1);
+      const x = S.history.sessions.find((y) => y.id === id);
+      if (!x || !(r >= 1 && r <= 10)) return;
+      x.rpe = r;
+      send("sess-rpe", { sid: id, rpe: r });
+      render();
+    },
+    "act-new": () => { flushBody(); S.actForm = { k: bodySports().length === 1 ? bodySports()[0].k : null, min: "", rpe: null, day: ymd(new Date()) }; render(); },
+    "af-sport": (v) => { afFlush(); if (S.actForm && (sportOf(v) || v === "other")) { S.actForm.k = v; render(); } },
+    "af-all": () => { afFlush(); if (S.actForm) { S.actForm.all = true; render(); } },
+    "af-rpe": (v) => { afFlush(); const r = +v; if (S.actForm && r >= 1 && r <= 10) { S.actForm.rpe = r; render(); } },
+    "af-save": () => { if (S.actForm) afSave(); },
+    "af-cancel": () => { S.actForm = null; render(); },
+    "act-del": (v) => arm("act" + v, () => { S.body.acts = (S.body.acts || []).filter((a) => a.id !== v); saveBody(); render(); }),
     depth: (v) => {   // "progress:full", "body:short": how much each tab shows
       const [t, d] = String(v).split(":");
       if (!["progress", "body"].includes(t) || !["short", "full"].includes(d) || S.depth[t] === d) return;
@@ -6234,6 +6406,27 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .spath.short p{margin:4px 0 8px}
 .bimps li b{font-weight:700}
 .brisks.short .brisk{padding:9px 0}
+.rpe{margin:12px 0 4px;display:flex;flex-direction:column;gap:6px}
+.rpe-btns{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.rpe-btns button{height:38px;padding:0;border-radius:9px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:700 15px/1 var(--body);display:grid;place-items:center;text-align:center;min-width:0}
+.sess .rpe-btns button{background:var(--surface)}
+.rpe-btns > button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;outline:0}
+.add-act{margin:10px 0 4px}
+.actform{margin-top:10px}
+.actform h3{margin:0 0 8px;font:700 calc(17px * var(--ts))/1.2 var(--display)}
+.af-q{margin:12px 0 6px}
+.af-btns{margin-top:12px;gap:14px;align-items:center}
+.zbar{position:relative;display:flex;height:14px;border-radius:7px;overflow:visible;background:var(--surface);margin:8px 0 4px}
+.zbar i{display:block;height:100%}
+.zbar i:first-child{border-radius:7px 0 0 7px}.zbar i:nth-child(3){border-radius:0 7px 7px 0}
+.zbar .z1{background:#22a559}.zbar .z2{background:#f59e0b}.zbar .z3{background:#ef4444}
+.zbar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+.zlab{display:flex;justify-content:space-between}
+.alist{background:var(--surface);border-radius:16px;padding:2px 14px}
+.arow{display:grid;grid-template-columns:28px 1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.arow:first-child{border-top:0}
+.a-m{display:flex;flex-direction:column;min-width:0}
+.a-l{font:800 calc(16px * var(--ts))/1 var(--display)}
 .nextcard{background:var(--surface);border-radius:16px;padding:12px 14px 14px;margin:6px 0 18px}
 .nextcard h2{margin:0 0 8px}
 .goal-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}

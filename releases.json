@@ -4,6 +4,35 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.37.0",
+      "date": "2026-12-20",
+      "title": "Training load across sports",
+      "highlights": [
+        {
+          "icon": "📈",
+          "title": "One load for every sport",
+          "text": "Gym workouts, runs and rides scored the same way, minutes × effort (1–10), so you can compare and add them up."
+        },
+        {
+          "icon": "➕",
+          "title": "Add activity",
+          "text": "Log a run, ride, swim or any of your sports on the Body tab in a few taps."
+        },
+        {
+          "icon": "🟢",
+          "title": "80 : 20 and form",
+          "text": "See your easy versus hard split, your form (fresh, steady, building or very tired), and monotony."
+        }
+      ],
+      "changes": [
+        "Rate how hard each gym workout was (1–10) on History; unrated workouts count as 6",
+        "Body tab: new Training load section with this week's load against a usual week, form, and the easy : hard split; Full adds a weekly chart by sport, monotony and recent sessions",
+        "New risk flags: load jump across all sports, fatigue well above fitness, the same load every day, and too few easy sessions",
+        "The AI physique report now uses your training load"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.36.0",
       "date": "2026-12-20",
       "title": "Short and Full views",

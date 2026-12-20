@@ -2,6 +2,19 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.37.0 (2026-12-20): Training load across sports
+
+- 📈 **One load for every sport**: Gym workouts, runs and rides scored the same way, minutes × effort (1–10), so you can compare and add them up.
+- ➕ **Add activity**: Log a run, ride, swim or any of your sports on the Body tab in a few taps.
+- 🟢 **80 : 20 and form**: See your easy versus hard split, your form (fresh, steady, building or very tired), and monotony.
+
+**Changes**
+
+- Rate how hard each gym workout was (1–10) on History; unrated workouts count as 6
+- Body tab: new Training load section with this week's load against a usual week, form, and the easy : hard split; Full adds a weekly chart by sport, monotony and recent sessions
+- New risk flags: load jump across all sports, fatigue well above fitness, the same load every day, and too few easy sessions
+- The AI physique report now uses your training load
+
 ## 1.36.0 (2026-12-20): Short and Full views
 
 - 📏 **Short or Full**: Body and Progress open in a short view with just the key points. Switch to Full for every detail; the app remembers your choice per tab.
