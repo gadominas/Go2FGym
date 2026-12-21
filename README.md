@@ -22,7 +22,7 @@ Tap the muscles. Lift the sets. Log your weights.
 <!-- header:end -->
 
 > [!NOTE]
-> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The video is recorded from the real script in the Scriptable emulator, not on a phone, with the same invented data and the AI's answers scripted, so every recording is the same.
+> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The video is recorded from the real script in the Scriptable emulator, not on a phone, with the same invented data and the AI's answers scripted, so every recording is the same. It was recorded on an earlier version: the screenshots show the app as it is now.
 
 > [!IMPORTANT]
 > **Health and safety.** Use Go2FGym and do these exercises entirely at your own risk. It is not medical, physiotherapy or coaching advice. See [Disclaimer](#disclaimer).
@@ -39,27 +39,28 @@ Tap the muscles. Lift the sets. Log your weights.
 
 <p align="center">
   <img src="docs/screenshots/01-pick-muscles.png" width="31%" alt="The Train screen: seven weight plates for the muscle groups, with Legs, Glutes and Core loaded and a button to show 201 exercises.">
-  <img src="docs/screenshots/02-live-workout.png" width="31%" alt="A workout in progress: a pinned header with the clock, 3,570 kg lifted and a hippo milestone, a completed squat, Romanian deadlift sets being ticked off and the rest timer running.">
-  <img src="docs/screenshots/03-build-next.png" width="31%" alt="An AI workout by Claude called Squat day, with a warm-up and exercises with sets, reps, weights, rest and form cues.">
+  <img src="docs/screenshots/02-live-workout.png" width="31%" alt="A workout in progress: a pinned header with the clock, 3,570 kg lifted and a farm tractor milestone, a completed squat, Romanian deadlift sets with two ticked and the rest timer.">
+  <img src="docs/screenshots/03-body.png" width="31%" alt="The Body tab in Short view: 34, male, 181 cm, 79 kg, BMI 24.1 and VO2 max 49, then an AI report with strong and weak areas and the three things to improve first.">
 </p>
 <p align="center">
-  <img src="docs/screenshots/04-exercise-demo.png" width="31%" alt="The Dumbbell Bench Press page: a photo demo with Start, Play and End, the muscles it works and the first step of how to do it.">
-  <img src="docs/screenshots/05-history-calendar.png" width="31%" alt="The History calendar for October 2026 with coloured dots for the muscle groups trained each day and a month summary.">
-  <img src="docs/screenshots/06-progress.png" width="31%" alt="The Progress tab: sets per week for twelve weeks stacked by muscle group, and muscle balance for the last four weeks with Legs most due.">
+  <img src="docs/screenshots/04-exercise-demo.png" width="31%" alt="The Dumbbell Bench Press page: a photo demo with Start, Play and End, thumbnails of similar exercises, and the muscles it works.">
+  <img src="docs/screenshots/05-training-load.png" width="31%" alt="Training load on the Body tab: this week's load at 91% of a usual week, form Building, easy to hard 77 : 23, monotony 1.5, and load per week stacked by gym, cycling and running.">
+  <img src="docs/screenshots/06-achievement-card.png" width="31%" alt="An achievement card on a pre-dawn sky: 7,883 kg lifted, equal to 1.4 African elephants, the lift ladder up to 8,000 kg, plus 5,941 kg against last time, and a QR code to the app.">
 </p>
 <p align="center">
-  <img src="docs/screenshots/07-ai-coach.png" width="31%" alt="An AI review by Claude of a push workout: a headline, what went well, what to watch, and Legs, Glutes and Core to focus on next.">
-  <img src="docs/screenshots/08-strava-post.png" width="31%" alt="A funny Strava post written by Claude for a workout, with buttons to copy the title, the description or both.">
-  <img src="docs/screenshots/09-launch.png" width="31%" alt="The launch screen: the Go2FGym dumbbell and name on a dark background, with the tagline Pick. Lift. Log. fading in.">
+  <img src="docs/screenshots/07-build-next.png" width="31%" alt="An AI workout by Claude called Squat day, coach's pick, with a warm-up and exercises with sets, reps, weights, rest and form cues.">
+  <img src="docs/screenshots/08-ai-coach.png" width="31%" alt="An AI review by Claude of a push workout: a headline, what went well, what to watch, and Legs, Glutes and Core to focus on next.">
+  <img src="docs/screenshots/09-history-calendar.png" width="31%" alt="The History calendar for October 2026 with coloured dots for the muscle groups trained each day and a month summary.">
 </p>
 <p align="center">
-  <img src="docs/screenshots/10-settings.png" width="31%" alt="Settings: Appearance with colours, layout, text size and headline font, then the weight unit and the equipment switches.">
-  <img src="docs/screenshots/11-ai-settings.png" width="31%" alt="AI settings: the after-each-workout switch and token usage for Claude with totals, a 14-day bar chart and tokens per feature and model.">
-  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.12.0 with its three best features and the Update now and Later buttons.">
+  <img src="docs/screenshots/10-progress.png" width="31%" alt="The Progress tab in Short view: this month's totals, the strength goal with Glutes and Chest to train next, sets per week for twelve weeks, and the top lifts with their trends.">
+  <img src="docs/screenshots/11-settings.png" width="31%" alt="Settings: Appearance with colours, layout, text size and headline font, then the weight unit.">
+  <img src="docs/screenshots/12-ai-settings.png" width="31%" alt="AI settings: the after-each-workout switch and token usage for Claude with totals, a 14-day bar chart and tokens per feature and model.">
 </p>
 <p align="center">
-  <img src="docs/screenshots/13-dark-mode.png" width="31%" alt="Build my workout in dark mode: Let AI decide, only bodyweight and bands, 20 minutes, moderate, and a note about a hotel room.">
-  <img src="docs/screenshots/14-widget.png" width="31%" alt="The medium widget: yesterday's workout of chest, shoulders and arms with 15 sets, Monday's workout, and 2 workouts this week.">
+  <img src="docs/screenshots/13-update.png" width="31%" alt="The update sheet offering version 1.37.0, Training load across sports, with its three best features and the Update now and Later buttons.">
+  <img src="docs/screenshots/14-dark-mode.png" width="31%" alt="Build my workout in dark mode: Let AI decide, only bodyweight and bands, 20 minutes, moderate, and a note about a hotel room.">
+  <img src="docs/screenshots/15-widget.png" width="31%" alt="The medium widget: yesterday's workout of chest, shoulders and arms with 15 sets, what to train next for the strength goal, and 2 workouts this week.">
 </p>
 
 ## Highlights
@@ -75,8 +76,11 @@ Go2FGym is short for **Go to the f\*\*\*g gym**. It starts from what you have: i
 - **It does what you ask.** Tell the AI coach *"5 sets, super hard, runs between sets"* and that is exactly what you get, with a checklist to prove it.
 - **Train for a goal.** Pick running, sprinting, strength, aesthetics or bodybuilding. A muscle map shows what needs attention, what's on track and what's overtrained, and Train next builds the next workout for that goal.
 - **Your workouts, one tap away.** Save any workout and start it again from the Train tab. The cards show muscle groups, photos and your average time, with the most used first.
-- **Achievement cards.** A shareable picture of what you lifted: the lift ladder from cows to cars, tractors and dinosaurs, what's next, and how it compares with last time.
-- **Body tab.** Your profile (age, sex, height, weight, BMI, plus optional VO2 max, resting heart rate, body fat and injuries), your sports, and an overview from your history: balance, training load and strength per kilo of bodyweight. Training load across all your sports (minutes × effort, with form, monotony and the 80 : 20 easy/hard split; log runs and rides with Add activity). Rule-based risk flags, a training path for each sport, and an AI physique report with what to improve first. The profile stays on the phone and goes to your AI provider only when you ask for a report.
+- **Achievement cards.** A shareable picture of what you lifted: the lift ladder from cows to cars, tractors and dinosaurs, what's next, how it compares with last time, and a QR code to the app. The **Sky** theme paints that morning's sky and weather behind it, and a real sports fact from that day can go on it too.
+- **Know your body.** The **Body** tab holds your profile (age, sex, height, weight and BMI, plus optional VO2 max, resting heart rate, body fat and injuries) and your sports, from running and cycling to climbing. It shows your training balance and your strength per kilo of bodyweight, flags risks such as a load jump or legs too weak for your running, and gives each sport its own path with a one-tap workout.
+- **An AI physique report.** What's strong, what to improve first, the risks, a plan for each sport and the next four weeks, from your profile and your workouts. The profile stays on the phone and goes to your AI provider only when you ask for a report.
+- **One load for every sport.** Rate how hard each workout was and add your runs and rides: everything is scored as minutes × effort, with your form (fresh to very tired), monotony and the 80 : 20 easy/hard split.
+- **Short or full.** Body and Progress open in a short view with the key points; **Full** shows every detail.
 - **Photo cards for Strava.** Your photo with the kg you lifted, what that equals in elephants or cows, time, sets and a joke on top. Save it or share it.
 - **Film your session.** Tap the milestone bar for a full-screen Lift show with live captions, made for screen recording and Strava: edit kg and reps, log sets and switch exercises without ever leaving it.
 - **A coach after every workout.** A review of what went well, what to watch and what to train next, plus a Strava title and description in a **Serious**, **Funny** or **Neutral** tone.
@@ -132,6 +136,12 @@ On the **Workout** tab, check weight and reps and tap **✓** after each set; le
 
 **History** shows your month as a calendar with coloured dots for the muscle groups trained each day; tap a day to see the workout set by set, **Repeat this workout**, the AI review and the Strava post. **Progress** shows weekly sets by muscle group, muscle balance with the most-due group, your streak, and a trend for every main lift; tap a lift for its details.
 
+### Know your body
+
+Open the **Body** tab and fill in **About you**: age, sex, height and weight are enough for BMI and strength per kilo; VO2 max, resting heart rate (both on your Garmin or in Apple Health), body fat, sleep and injuries make the advice sharper, and **Report accuracy** says what to add next. Pick your sports, and each one gets a path: what to focus on, key exercises, what to watch, and **Build a … workout**. **✨ AI report** writes the physique report.
+
+For **Training load**, rate each workout under **How hard was it?** on History (unrated ones count as 6), and add your runs, rides and other sessions with **+ Add activity**. **Short** and **Full** at the top of Body and Progress switch between the key points and every detail.
+
 <details>
 <summary><b>Every task, step by step</b></summary>
 
@@ -155,6 +165,13 @@ On the **Workout** tab, check weight and reps and tap **✓** after each set; le
 | Get AI feedback on a past workout | **History**, open it, **✨ Analyze with AI coach** |
 | See your month | **History › Calendar**, tap a day; **‹ ›** change month |
 | See your trends | **Progress** tab; tap a lift for its details |
+| See more or less detail | **Short** or **Full** at the top of Body and Progress |
+| Fill in your profile | **Body › About you** (or **Edit**) |
+| Pick your sports | **Body › Full**, tap the sports under *Your sports* |
+| Get the AI physique report | **Body › ✨ AI report** |
+| Rate how hard a workout was | **History**, open the workout, **How hard was it?** 1 to 10 |
+| Log a run, ride or other sport | **Body › + Add activity**: sport, day, minutes and effort |
+| Make an achievement card | **History**, open the workout, **🏆 Achievement card**; pick a theme and format, then **Save to Photos** or **Share…** |
 | Post to Strava | **History**, open the workout, pick **Serious**, **Funny** or **Neutral** under *Strava post*, then **Copy both** |
 | Export | **History › Export CSV** |
 | Get new exercises or missing photos | **Train › Update library** (bottom of the Train screen) |
@@ -175,7 +192,7 @@ Lock Screen widgets are added the same way under **Customize › Lock Screen**; 
 
 ## AI
 
-The optional AI coach builds a workout from your options (**✨ Build a workout with AI**), builds your next one in one tap (**✨ Build next**), reviews each workout after you finish it, and writes a Strava title and description in the tone you pick. Everything the AI writes is labelled with the provider that wrote it.
+The optional AI coach builds a workout from your options (**✨ Build a workout with AI**), builds your next one in one tap (**✨ Build next**), reviews each workout after you finish it, writes a Strava title and description in the tone you pick, and writes the physique report on the Body tab. Everything the AI writes is labelled with the provider that wrote it.
 
 - **Your own key.** Open **Settings › AI coach › AI settings**, add a [Claude](https://console.anthropic.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key, pick any model the key can use and tap **Test connection**.
 - **Kept safe.** The key is typed into a native iOS prompt, stored in the iOS Keychain and sent only to its own provider. The app's page never sees it. Remove a key under **AI settings**.
@@ -184,7 +201,7 @@ The optional AI coach builds a workout from your options (**✨ Build a workout 
 
 The AI only chooses exercises from your library, keeps weights at or close to what you lifted last time, and avoids loading anything you mention in the note. Check every weight anyway: it can be wrong.
 
-**What's sent to the AI provider in use:** exercise names and muscles, your sets, weights and dates, the options you chose and your note. No name, account or location.
+**What's sent to the AI provider in use:** exercise names and muscles, your sets, weights and dates, the options you chose and your note. For the physique report, only when you tap **✨ AI report**, also your Body profile (age, sex, height, weight and anything optional you filled in), your sports and your training load. No name, account or location.
 
 ## Settings
 
@@ -215,6 +232,8 @@ On a copy older than 1.5.0, run *Go2FGym Installer* again (see [Install](#instal
 - Network use: downloading the exercise library and its photos from GitHub, the app icon for the widget (once per version) and, only if you add a key, the AI coach requests to Claude or OpenAI described under [AI](#ai). The **Inspired by 7AM Club** button opens Instagram only when you tap it.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.
 - The update check only downloads `releases.json` from this repository.
+- Achievement cards, only while one is open: the **Sky** theme asks iOS for your location, rounds it to about 1 km and sends it to [Open-Meteo](https://open-meteo.com) for that morning's weather (the location itself isn't saved); the sports fact comes from Wikipedia's *On this day*, and with a key the AI rewrites it as a joke.
+- The Body profile and your logged activities are kept in `body-profile.json` in the local Go2FGym folder, with the backup.
 
 ## How it works
 

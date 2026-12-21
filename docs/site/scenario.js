@@ -88,6 +88,7 @@ function buildHistory() {
     });
     const s = { id: 's' + day.replace(/-/g, ''), start, end, groups: p.groups.slice(), entries };
     if (p.title) s.title = p.title;
+    s.rpe = { legs: 8, pull: 7, push: 7, hotel: 5 }[k] - (n % 4 === 0 ? 1 : 0);   // how hard it felt, rated on History
     return s;
   });
   const by = (d) => sessions.find((s) => s.start.startsWith(d) || s.id === 's' + d.replace(/-/g, ''));
@@ -116,6 +117,63 @@ function buildHistory() {
     focus_next: [{ group: 'chest', intensity: 'moderate', sets: 9, why: 'Two days since the last push session.' }], recovery: 'Back and biceps are ready again on Wednesday.',
     next: { groups: ['chest', 'shoulders'], when: 'In 2 days', idea: 'Bench press, shoulder press and lateral raises.' } };
   return { version: 1, sessions };
+}
+
+// ───────── Body tab: Dovydas's profile, his runs and rides, and the last AI report ─────────
+function bodyFixture() {
+  const acts = [];
+  let n = 0;
+  const add = (day, hm, k, min, rpe) => acts.push({ id: 'a' + (++n), k, d: at(day, hm), min, rpe });
+  for (let i = 0; i < 7; i++) {
+    const mon = addDays('2026-09-14', 7 * i);
+    add(addDays(mon, 1), '18:30', 'run', 45, 8);                       // Tuesday intervals
+    if (i < 6) add(addDays(mon, 3), '18:30', 'run', 40, 3);            // Thursday easy run (this week's is tonight)
+    if (i < 6) add(addDays(mon, 6), '09:10', 'run', 70 + 4 * i, 4);    // Sunday long run, growing
+    if (i % 2 === 0 && i < 6) add(addDays(mon, 5), '10:00', 'bike', 60, 3);   // a Saturday ride every other week
+  }
+  acts.sort((a, b) => b.d.localeCompare(a.d));
+  const report = {
+    at: at('2026-10-28', '08:05'), by: 'Claude', n: buildHistory().sessions.length,
+    headline: 'Strong upper body; legs need to catch up with your running',
+    overview: 'Pull-ups and rows have climbed steadily for twelve weeks, and pushing and pulling are well balanced. Legs get one session a week while you run three times, so your squat is behind the rest of you. A VO2 max of 49 is superior for 34; leg strength will help you keep it injury-free.',
+    areas: [
+      { area: 'Pulling', status: 'strong', note: 'Pull-ups up from 4 × 5 to 4 × 9.' },
+      { area: 'Pushing', status: 'ok', note: 'Bench press at 26 kg dumbbells for 3 × 10.' },
+      { area: 'Legs and glutes', status: 'weak', note: 'About 7 sets a week, one day a week.' },
+      { area: 'Conditioning', status: 'strong', note: 'VO2 max 49 and three runs a week.' },
+    ],
+    improvements: [
+      { title: 'A second, short leg day', detail: 'Tuesday morning: Bulgarian split squats 3 × 8 and Romanian deadlifts 3 × 8, 48 hours away from the long run.', priority: 'high' },
+      { title: 'Calves for the run', detail: 'Standing calf raises 3 × 15 on both leg days; they carry most of the running load.', priority: 'medium' },
+      { title: 'Keep easy runs easy', detail: 'About three-quarters of your run minutes were easy. Slow Thursday to talking pace to reach 80 : 20.', priority: 'medium' },
+    ],
+    risks: [{ title: 'Calves and Achilles under-trained', detail: 'Three runs a week with one calf exercise a week. Add calf raises before the half-marathon build-up.', level: 'medium' }],
+    paths: [
+      { sport: 'Running', priority: 'Single-leg strength and calves, so the half-marathon build-up ends without a knee or Achilles niggle.', weekly: 'Legs on Tuesday morning and Saturday, never the day before the Sunday long run. Upper body on Monday and Wednesday as now.', lifts: ['Bulgarian split squat', 'Romanian deadlift', 'Standing calf raise', 'Side plank'], avoid: 'Heavy squats within 48 hours of intervals.' },
+      { sport: 'Cycling', priority: 'Hips and upper back for longer rides.', weekly: 'The Saturday ride can follow the leg session if it stays easy.', lifts: ['Hip thrust', 'Bent-over row', 'Back extension'], avoid: 'A hard ride the day after leg day.' },
+    ],
+    next4: 'Weeks 1 and 2: add the Tuesday leg session at moderate weights. Weeks 3 and 4: take squats to 4 × 8 at 75 kg and keep two of the three runs easy. Then ask for a new report.',
+    more: [{ param: 'Body fat', why: 'Shows whether your 79 kg is mostly muscle, which BMI cannot tell.' }],
+  };
+  return { version: 1, pAt: at('2026-10-27', '21:40'), report, acts,
+    profile: { age: 34, sex: 'm', height: 181, weight: 79, vo2: 49, rhr: 54, sleep: 7, years: 3, days: 3,
+      sports: [{ k: 'run', h: 3 }, { k: 'bike', h: 1 }], event: 'Half marathon in April, under 1:45' } };
+}
+
+// Weather for the Sky theme, shaped like Open-Meteo's answer: a cool, partly cloudy Vilnius morning.
+function weather() {
+  const day0 = Date.parse(at('2026-10-24', '00:00')), time = [], temp = [], code = [], cloud = [], isDay = [], snow = [];
+  const sr = [], ss = [], dt = [];
+  for (let d = 0; d < 7; d++) {
+    const t0 = day0 + d * 864e5;
+    dt.push(t0 / 1000); sr.push((t0 + (7 * 60 + 38 + 2 * d) * 60000) / 1000); ss.push((t0 + (16 * 60 + 58 - 2 * d) * 60000) / 1000);
+    for (let h = 0; h < 24; h++) {
+      time.push((t0 + h * 3600e3) / 1000);
+      temp.push(Math.round((3 + 5 * Math.sin(((h - 8) / 24) * 2 * Math.PI)) * 10) / 10);
+      code.push(h < 10 ? 2 : 3); cloud.push(h < 10 ? 45 : 80); isDay.push(h >= 8 && h < 17 ? 1 : 0); snow.push(0);
+    }
+  }
+  return { hourly: { time, temperature_2m: temp, weather_code: code, cloud_cover: cloud, is_day: isDay, snowfall: snow }, daily: { time: dt, sunrise: sr, sunset: ss } };
 }
 
 // Today's workout in progress: the plan Build next made, squats done, Romanian deadlifts under way.
@@ -171,10 +229,11 @@ function claude(req) {
   const sys = String(b.system || '');
   const user = String(((b.messages || [])[0] || {}).content || '');
   let out = 'OK', tin = 14, tout = 2;
-  if (/planning one home workout/.test(sys)) {
+  if (/planning (one|ONE) (home )?workout/.test(sys)) {
     let eq = [];
     try { eq = JSON.parse(user).request.equipment; } catch (e) { /* default plan */ }
-    out = JSON.stringify(eq.length && eq.every((q) => q === 'Bodyweight' || q === 'Bands') ? PLAN_HOTEL : PLAN_LEGS); tin = 6120; tout = 690;
+    const plan = eq.length && eq.every((q) => q === 'Bodyweight' || q === 'Bands') ? PLAN_HOTEL : PLAN_LEGS;
+    out = JSON.stringify(Object.assign({ requests: [] }, plan, { exercises: plan.exercises.map((x) => Object.assign({ between_sets: null }, x)) })); tin = 6120; tout = 690;
   } else if (/reviewing a home workout/.test(sys)) { out = JSON.stringify(REVIEW); tin = 2980; tout = 460; }
   else if (/Strava activity/.test(sys)) { out = JSON.stringify(STRAVA); tin = 1480; tout = 140; }
   return { json: { id: 'msg_demo', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: out }], usage: { input_tokens: tin, output_tokens: tout } } };
@@ -213,11 +272,12 @@ function files(shot) {
   ] } } };
   f[LOCAL + '/go2fgym-usage.json'] = usageFixture();
   if (shot.draft) f[ROOT + '/draft.json'] = draftSession();
+  f[ROOT + '/body-profile.json'] = bodyFixture();
   f['/var/mobile/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents/Go2FGym/settings.json'] = { usageAsked: true };   // the one-time anonymous-usage question, already answered, so shots show the app
   return f;
 }
 
-// The update card offers the real 1.12.0 release to someone still on 1.11.0, from a copy of the
+// The update card offers the real 1.37.0 release to someone still on 1.36.0, from a copy of the
 // script with only its VERSION line changed (written to the git-ignored raw folder).
 const SCRIPT = 'Go2FGym.js';
 function scriptFor(shot) {
@@ -260,6 +320,9 @@ module.exports = {
         { match: /releases\.json/, respond: { file: path.join(REPO, 'releases.json') } },
         { match: /icon-1024\.png/, respond: { file: path.join(REPO, 'docs/icon-1024.png') } },
         { match: 'api.anthropic.com/v1/messages', respond: claude },
+        { match: 'api.open-meteo.com/v1/forecast', respond: { json: weather() } },
+        { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/births/, respond: { json: { births: [] } } },   // no sports fact on the card: never an invented one
+        { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/events/, respond: { json: { events: [] } } },
         { match: 'api.anthropic.com/v1/models', respond: { json: { data: [{ id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', created_at: '2026-09-01T00:00:00Z' }] } } },
       ],
     };
@@ -269,32 +332,46 @@ module.exports = {
       run: async (h) => { await tapPlate(h, 'legs'); await tapPlate(h, 'glutes'); await tapPlate(h, 'core'); } },
     { id: '02-live-workout', label: 'Log it as you lift', caption: 'Sets prefilled, a rest timer, and a pinned header with kg lifted and milestones.', draft: true,
       run: async (h) => { await h.wait(400); await h.tap('[data-a="done"][data-v="1:1"]'); await h.wait(600); } },
-    { id: '03-build-next', label: 'Next workout in one tap', caption: 'Build next turns your history and the coach’s advice into a ready plan.',
-      run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); await h.tap('[data-a="build-next-h"]', { after: 2500 }); } },
+    { id: '03-body', label: 'Your body and your sports', caption: 'Your profile, an AI report on what to improve first, and a path for each sport.',
+      run: async (h) => { await h.tap('[data-a="tab"][data-v="body"]', { after: 500 }); } },
     { id: '04-exercise-demo', label: 'See how it’s done', caption: 'A start-to-end photo demo, the muscles it works and numbered steps.',
       run: async (h) => {
         await tapPlate(h, 'chest'); await h.tap('[data-a="browse"]');
         await h.tap('[data-a="open"][data-v="Dumbbell_Bench_Press"]', { after: 1500 });
         await h.tap('[data-a="frame"][data-v="1"]', { after: 300 });
       } },
-    { id: '05-history-calendar', label: 'Your month at a glance', caption: 'Coloured dots show the muscle groups you trained each day.',
-      run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); } },
-    { id: '06-progress', label: 'Progress and balance', caption: 'Sets per week by muscle group, and which group is most due.',
-      run: async (h) => { await h.tap('[data-a="tab"][data-v="progress"]'); await h.scrollTo('.weeks', 150); } },
-    { id: '07-ai-coach', label: 'Coach review after each workout', caption: 'What went well, what to watch, and what to train next and how hard.',
+    { id: '05-training-load', label: 'One load for every sport', caption: 'Gym, runs and rides as minutes × effort, with your form and the 80 : 20 split.',
+      run: async (h) => {
+        await h.tap('[data-a="tab"][data-v="body"]', { after: 400 });
+        await h.tap('[data-a="depth"][data-v="body:full"]', { after: 500 });
+        await h.eval(() => { const t = [...document.querySelectorAll('h2')].find((x) => x.textContent === 'Training load'); window.scrollTo(0, t.getBoundingClientRect().top + window.scrollY - 118); });
+        await h.wait(300);
+      } },
+    { id: '06-achievement-card', label: 'Share what you lifted', caption: 'Your lifts as a ladder of cows, cars and dinosaurs, on that morning’s sky.',
+      run: async (h) => {
+        await h.tap('[data-a="tab"][data-v="history"]', { after: 400 });
+        await h.tap('[data-a="cal-day"][data-v="2026-10-24"]', { after: 400 });
+        if (!(await h.page.$('[data-a="ach-open"][data-v="s20261024"]'))) await h.tap('[data-a="sess"][data-v="s20261024"]', { after: 400 });
+        await h.tap('[data-a="ach-open"][data-v="s20261024"]', { after: 800 });
+        await h.tap('[data-a="pc-theme"][data-v="sky"]', { after: 2200 });
+      } },
+    { id: '07-build-next', label: 'Next workout in one tap', caption: 'Build next turns your history and the coach’s advice into a ready plan.',
+      run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); await h.tap('[data-a="build-next-h"]', { after: 2500 }); } },
+    { id: '08-ai-coach', label: 'Coach review after each workout', caption: 'What went well, what to watch, and what to train next and how hard.',
       run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); await h.scrollTo('.coach', 108); } },
-    { id: '08-strava-post', label: 'Strava post, written for you', caption: 'A title and description in a serious, funny or neutral tone, ready to paste.',
-      run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); await h.scrollTo('.sess-body', 70); await h.scrollTo('.strava', 300); } },
-    { id: '09-launch', label: 'Launch screen', caption: 'The dumbbell draws itself, then “Pick. Lift. Log.” Tap to skip.', settle: 1400, after: 0 },
-    { id: '10-settings', label: 'Settings', caption: 'Colours, layout and text size, your equipment, units and rest timer.',
+    { id: '09-history-calendar', label: 'Your month at a glance', caption: 'Coloured dots show the muscle groups you trained each day.',
+      run: async (h) => { await h.tap('[data-a="tab"][data-v="history"]'); } },
+    { id: '10-progress', label: 'Progress, short or full', caption: 'Sets per week by muscle group, your top lifts and what to train next.',
+      run: async (h) => { await h.tap('[data-a="tab"][data-v="progress"]', { after: 400 }); } },
+    { id: '11-settings', label: 'Settings', caption: 'Colours, layout and text size, your equipment, units and rest timer.',
       run: async (h) => { await h.tap('[data-a="settings"]', { after: 900 }); } },
-    { id: '11-ai-settings', label: 'AI settings', caption: 'Your own Claude or OpenAI key, any model, and the tokens each feature used.',
+    { id: '12-ai-settings', label: 'AI settings', caption: 'Your own Claude or OpenAI key, any model, and the tokens each feature used.',
       run: async (h) => {
         await h.tap('[data-a="settings"]', { after: 900 }); await h.tap('[data-act="ai-open"]', { after: 900 });
         await h.eval(() => { const el = document.getElementById('aisheet'); const what = el.querySelector('h3.sec'); el.scrollTop = what.getBoundingClientRect().top + el.scrollTop - 80; });
       } },
-    { id: '12-update', label: 'New versions in the app', caption: 'Each release offers its three best features; Later asks again in two days.', olderVersion: '1.11.0', settle: 3600 },
-    { id: '13-dark-mode', label: 'Dark mode', caption: 'Follows your iPhone. Here, a 20-minute hotel-room workout with one band.', dark: true,
+    { id: '13-update', label: 'New versions in the app', caption: 'Each release offers its three best features; Later asks again in two days.', olderVersion: '1.36.0', settle: 3600 },
+    { id: '14-dark-mode', label: 'Dark mode', caption: 'Follows your iPhone. Here, a 20-minute hotel-room workout with one band.', dark: true,
       run: async (h) => {
         await h.tap('[data-a="builder"]');
         await h.tap('[data-a="b-chip"][data-v="e:dumbbell"]', { after: 200 });
@@ -304,6 +381,6 @@ module.exports = {
         await h.eval(() => document.activeElement && document.activeElement.blur());
         await h.scrollTo(124);
       } },
-    { id: '14-widget', label: 'Your week at a glance', caption: 'The last workout and this week’s sessions on the Home Screen.', widget: 'medium' },
+    { id: '15-widget', label: 'Your week at a glance', caption: 'The last workout and this week’s sessions on the Home Screen.', widget: 'medium' },
   ],
 };

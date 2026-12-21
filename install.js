@@ -40,19 +40,49 @@ function scriptsFolder() {
   return { fm: FileManager.local(), dir };
 }
 
-async function install() {
-  const req = new Request(APP_URL);
+// A private repository: GitHub answers 404 without a token. The token is kept in the Keychain under the name the app
+// itself reads (Settings › Updates › GitHub token), so in-app updates work with it too.
+const TOKEN_KEY = APP_NAME.toUpperCase().replace(/[^A-Z0-9]+/g, "_") + "_GITHUB_TOKEN";
+const [, OWNER, REPO, BRANCH, FILE_PATH] = APP_URL.match(/githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/) || [];
+
+async function download() {
+  const token = Keychain.contains(TOKEN_KEY) ? Keychain.get(TOKEN_KEY) : "";
+  const req = new Request(token && OWNER ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?ref=${encodeURIComponent(BRANCH)}` : APP_URL);
   req.timeoutInterval = 30;
-  let code;
+  if (token && OWNER) req.headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": APP_NAME };
+  const code = await req.loadString();
+  return { code, status: req.response && req.response.statusCode, token: !!token };
+}
+async function askToken(refused) {
+  const a = new Alert();
+  a.title = refused ? "GitHub refused the token" : APP_NAME + "'s repository is private";
+  a.message = (refused ? "It may have expired or not have access to the repository. " : "GitHub only shows it to someone allowed to see it. ") +
+    "Paste a fine-grained personal access token (github.com › Settings › Developer settings › Personal access tokens › Fine-grained tokens) for this one repository, with Contents: Read-only. It's kept in the iOS Keychain on this device, and " + APP_NAME + " uses it for its updates too.";
+  a.addSecureTextField("github_pat_…", "");
+  a.addAction("Save and download");
+  a.addCancelAction("Cancel");
+  if ((await a.present()) !== 0) return false;
+  const v = a.textFieldValue(0).trim();
+  if (!v) return false;
+  Keychain.set(TOKEN_KEY, v);
+  return true;
+}
+
+async function install() {
+  let got;
   try {
-    code = await req.loadString();
+    got = await download();
+    // Private: no token yet, or a refused one. Ask once and try again.
+    if ([401, 403, 404].includes(got.status) && OWNER && (await askToken(got.token))) got = await download();
   } catch (e) {
     await say("Couldn't download " + APP_NAME, "Check your internet connection and try again.\n\n" + e.message);
     return;
   }
-  const status = req.response && req.response.statusCode;
+  const { code, status } = got;
   if (status !== 200 || code.indexOf(APP_MARK) === -1) {
-    await say("Couldn't download " + APP_NAME, "GitHub answered with HTTP " + status + ". Try again in a moment.");
+    await say("Couldn't download " + APP_NAME, [401, 403, 404].includes(status)
+      ? "GitHub answered with HTTP " + status + ": the repository is private and the token isn't allowed to read it."
+      : "GitHub answered with HTTP " + status + ". Try again in a moment.");
     return;
   }
 

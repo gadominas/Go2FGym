@@ -1,5 +1,5 @@
 {
-  "description": "Pick. Lift. Log. An iPhone app for Scriptable where you pick the muscles to train, see how each exercise is done, log your sets with a rest timer, and let an optional AI coach build your next workout.",
+  "description": "Pick. Lift. Log. An iPhone app for Scriptable where you pick the muscles to train, see how each exercise is done, log your sets with a rest timer, track your body and training load across your sports, and let an optional AI coach build your next workout.",
   "homepage": "https://github.com/gadominas/Go2FGym#install",
   "topics": [
     "scriptable",
@@ -17,7 +17,9 @@
     "strength-training",
     "home-gym",
     "exercise-library",
-    "strava"
+    "strava",
+    "training-load",
+    "running"
   ],
   "install": {
     "repo": "gadominas/Go2FGym",
