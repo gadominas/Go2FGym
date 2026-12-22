@@ -2,6 +2,14 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.37.1 (2026-12-22): Safer widget
+
+- 🛡️ **Safer widget**: The Home Screen widget only reads your settings now; it never writes them.
+
+**Fixes**
+
+- With no saved settings yet, the widget created the settings file itself; now only the app saves it
+
 ## 1.37.0 (2026-12-20): Training load across sports
 
 - 📈 **One load for every sport**: Gym workouts, runs and rides scored the same way, minutes × effort (1–10), so you can compare and add them up.

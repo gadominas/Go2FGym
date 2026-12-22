@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.37.0';
+const VERSION = '1.37.1';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -269,20 +269,21 @@ function toggleEquipment(name) {
 }
 
 async function loadSettings() {
+  const inWidget = config.runsInWidget || config.runsInAccessoryWidget;   // a widget run only reads, it never saves
   const saved = await load("settings", null);
   settingsOk = !loadIssues.includes("settings");   // settings that were never read are never saved over
   if (saved) Object.assign(settings, saved);
   if (!settings.audioMix1) {   // 1.18.1: never take other apps' audio unless asked; the old default was on
     settings.silentBeep = false;
     settings.audioMix1 = true;
-    if (saved && settingsOk) saveSettings();
+    if (saved && settingsOk && !inWidget) saveSettings();
   }
   const d = { theme: "auto", density: "comfortable", font: "sans", textSize: 1, unit: "kg", stravaMode: "funny" };
   for (const k of Object.keys(d)) if (setSetting(k, settings[k]) === null) settings[k] = d[k];
   settings.equipment = Array.isArray(settings.equipment) ? EQUIPMENT.filter((x) => settings.equipment.includes(x)) : [];
   if (!settings.equipment.length) settings.equipment = ["body only", "dumbbell", "barbell", "bands"];
   settings.cfg = settings.cfg && typeof settings.cfg === "object" ? settings.cfg : {};
-  if (!saved) saveSettings();
+  if (!saved && !inWidget) saveSettings();
 }
 
 // Everything tunable lives here; the Settings screen edits these (stored in settings.cfg, defaults below).

@@ -4,6 +4,22 @@
   "script": "Go2FGym.js",
   "releases": [
     {
+      "version": "1.37.1",
+      "date": "2026-12-22",
+      "title": "Safer widget",
+      "highlights": [
+        {
+          "icon": "🛡️",
+          "title": "Safer widget",
+          "text": "The Home Screen widget only reads your settings now; it never writes them."
+        }
+      ],
+      "changes": [],
+      "fixes": [
+        "With no saved settings yet, the widget created the settings file itself; now only the app saves it"
+      ]
+    },
+    {
       "version": "1.37.0",
       "date": "2026-12-20",
       "title": "Training load across sports",

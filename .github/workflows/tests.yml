@@ -1,12 +1,60 @@
-# Copy to .github/workflows/tests.yml in the app's repository.
-# Lint, the conformance packs and the app's tests/cases run on every push, with the testkit version the app follows.
+# Lint, the conformance packs and tests/cases on every push, with the app-blueprints testkit (docs/TESTING.md).
+# This is app-blueprints' reusable workflow, copied here: a public repository can't call a workflow in a private one.
+# The testkit stays private. It is checked out with APP_BLUEPRINTS_TOKEN, a fine-grained token that can only read
+# app-blueprints (Settings > Secrets and variables > Actions).
 name: Tests
 on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TESTKIT_REF: testing-v1.2.3   # the testing recipe's version this app follows
 jobs:
   tests:
-    uses: gadominas/app-blueprints/.github/workflows/scriptable-tests.yml@testing-v1.0.0
-    with:
-      testkit-ref: testing-v1.0.0
+    # Pull requests from forks never get secrets, so the testkit can't be fetched for them
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check the token is set
+        env:
+          TOKEN: ${{ secrets.APP_BLUEPRINTS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the APP_BLUEPRINTS_TOKEN secret (read-only access to app-blueprints). See docs/TESTING.md."
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        with:
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: gadominas/app-blueprints
+          ref: ${{ env.TESTKIT_REF }}
+          token: ${{ secrets.APP_BLUEPRINTS_TOKEN }}
+          path: app-blueprints
+          # blueprints too: the settings pack compares the app with blueprints/settings.md
+          sparse-checkout: |
+            testkit
+            blueprints
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Testkit dependencies
+        working-directory: app-blueprints/testkit
+        run: npm ci --no-audit --no-fund
+      - name: Lint, conformance packs and the app's scenarios
+        working-directory: app
+        env:
+          TESTKIT: ${{ github.workspace }}/app-blueprints/testkit
+        run: node "$TESTKIT/bin/run.js" --app tests/app.config.js -j 4 --json testkit-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testkit-results
+          path: app/testkit-results.json
+          if-no-files-found: ignore
