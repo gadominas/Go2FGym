@@ -14,7 +14,7 @@ const slowClaude = { match: 'api.anthropic.com/v1/messages', respond: (req) => O
 
 module.exports = {
   emulator: true,
-  caption: 'Muscles picked, a workout built by the AI coach, a set logged, then the coach’s review and an achievement card.',
+  caption: 'Plates picked, an AI-built workout, a set logged, the coach’s review and a card, sped up.',
   shot: { id: 'video' },
   routes: [slowClaude],
   settle: 3600,

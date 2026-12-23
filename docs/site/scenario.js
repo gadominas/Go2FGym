@@ -390,6 +390,6 @@ module.exports = {
         await h.eval(() => document.activeElement && document.activeElement.blur());
         await h.scrollTo(124);
       } },
-    { id: '15-widget', label: 'Your week at a glance', caption: 'The last workout and this week’s sessions on the Home Screen.', widget: 'medium' },
+    { id: '15-widget', label: 'Your week at a glance', caption: 'The last workout, what to train next and this week’s sessions on the Home Screen.', widget: 'medium' },
   ],
 };
