@@ -30,9 +30,9 @@ Tap the muscles. Lift the sets. Log your weights.
 ## See it in action
 
 <p align="center">
-  <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="Go2FGym in action: three muscle plates picked, an exercise's how-to demo, then the logged history and the AI coach's review"></a>
+  <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="Go2FGym in action: three muscle plates picked, a workout built by the AI coach, an exercise's how-to demo, a set logged, the coach's review and an achievement card"></a>
 </p>
-<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:36)</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:51)</p>
 <p align="center">Or take the tour, with plates you can load yourself, on the <a href="https://gadominas.github.io/Go2FGym/"><b>Go2FGym site</b></a>.</p>
 
 ## Screenshots
@@ -45,7 +45,7 @@ Tap the muscles. Lift the sets. Log your weights.
 <p align="center">
   <img src="docs/screenshots/04-exercise-demo.png" width="31%" alt="The Dumbbell Bench Press page: a photo demo with Start, Play and End, thumbnails of similar exercises, and the muscles it works.">
   <img src="docs/screenshots/05-training-load.png" width="31%" alt="Training load on the Body tab: this week's load at 91% of a usual week, form Building, easy to hard 77 : 23, monotony 1.5, and load per week stacked by gym, cycling and running.">
-  <img src="docs/screenshots/06-achievement-card.png" width="31%" alt="An achievement card on a pre-dawn sky: 7,883 kg lifted, equal to 1.4 African elephants, the lift ladder up to 8,000 kg, plus 5,941 kg against last time, and a QR code to the app.">
+  <img src="docs/screenshots/06-achievement-card.png" width="31%" alt="An achievement card on a pre-dawn sky: 7,883 kg lifted, equal to 1.4 African elephants, the lift ladder up to 8,000 kg, a sports fact from that date, plus 5,941 kg against last time, and a QR code to the app.">
 </p>
 <p align="center">
   <img src="docs/screenshots/07-build-next.png" width="31%" alt="An AI workout by Claude called Squat day, coach's pick, with a warm-up and exercises with sets, reps, weights, rest and form cues.">
@@ -58,7 +58,7 @@ Tap the muscles. Lift the sets. Log your weights.
   <img src="docs/screenshots/12-ai-settings.png" width="31%" alt="AI settings: the after-each-workout switch and token usage for Claude with totals, a 14-day bar chart and tokens per feature and model.">
 </p>
 <p align="center">
-  <img src="docs/screenshots/13-update.png" width="31%" alt="The update sheet offering version 1.37.0, Training load across sports, with its three best features and the Update now and Later buttons.">
+  <img src="docs/screenshots/13-update.png" width="31%" alt="The update sheet offering version 1.38.0, Real sports facts, with its three best features and the Update now and Later buttons.">
   <img src="docs/screenshots/14-dark-mode.png" width="31%" alt="Build my workout in dark mode: Let AI decide, only bodyweight and bands, 20 minutes, moderate, and a note about a hotel room.">
   <img src="docs/screenshots/15-widget.png" width="31%" alt="The medium widget: yesterday's workout of chest, shoulders and arms with 15 sets, what to train next for the strength goal, and 2 workouts this week.">
 </p>

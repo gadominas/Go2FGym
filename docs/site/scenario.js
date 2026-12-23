@@ -221,6 +221,13 @@ const PLAN_HOTEL = {
     { id: 'Hip_Lift_with_Band', sets: 3, reps: 15, rest_seconds: 45, weight_kg: null, note: 'Drive through the heels and pause at the top.' },
   ],
 };
+// Achievement card › On this day in sport: one real birthday from Wikipedia's "On this day" feed for 24 October
+// (en.wikipedia.org/api/rest_v1/feed/onthisday/births/10/24, fetched 23 December 2026), copied as served, so the card's
+// fact is true. One birthday and no events, so the deal (random order of kinds) is always the same.
+const BIRTH_1024 = { text: 'Marijonas Petravičius, Lithuanian basketball player', year: 1979, pages: [{
+  title: 'Marijonas_Petravičius', titles: { normalized: 'Marijonas Petravičius' }, description: 'Lithuanian basketball player (born 1979)',
+  extract: 'Marijonas Petravičius is a Lithuanian retired professional basketball player. He was a member of the Lithuania national team. He mainly played the center position, but he could also play the power forward position.' }] };
+const FACT_LINE = 'Born in 1979: Marijonas Petravičius, the Lithuanian basketball center who played for the Lithuania national team.';
 const REVIEW = { headline: 'A strong session: every planned set done.', went_well: ['All sets completed.'], watch_out: [], focus_next: [{ group: 'back', intensity: 'moderate', sets: 9, why: 'Most due.' }], recovery: 'Ready again in 48 hours.', next_workout: { groups: ['back', 'arms'], when: 'In 2 days', idea: 'Rows and pull-ups.' } };
 const STRAVA = { title: 'Morning iron', description: 'A steady home session before work.' };
 
@@ -235,6 +242,7 @@ function claude(req) {
     const plan = eq.length && eq.every((q) => q === 'Bodyweight' || q === 'Bands') ? PLAN_HOTEL : PLAN_LEGS;
     out = JSON.stringify(Object.assign({ requests: [] }, plan, { exercises: plan.exercises.map((x) => Object.assign({ between_sets: null }, x)) })); tin = 6120; tout = 690;
   } else if (/reviewing a home workout/.test(sys)) { out = JSON.stringify(REVIEW); tin = 2980; tout = 460; }
+  else if (/sports fact for a workout card/.test(sys)) { out = JSON.stringify({ line: FACT_LINE }); tin = 420; tout = 40; }
   else if (/Strava activity/.test(sys)) { out = JSON.stringify(STRAVA); tin = 1480; tout = 140; }
   return { json: { id: 'msg_demo', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: out }], usage: { input_tokens: tin, output_tokens: tout } } };
 }
@@ -277,7 +285,7 @@ function files(shot) {
   return f;
 }
 
-// The update card offers the real 1.37.0 release to someone still on 1.36.0, from a copy of the
+// The update card offers the real 1.38.0 release to someone still on 1.37.1, from a copy of the
 // script with only its VERSION line changed (written to the git-ignored raw folder).
 const SCRIPT = 'Go2FGym.js';
 function scriptFor(shot) {
@@ -321,7 +329,8 @@ module.exports = {
         { match: /icon-1024\.png/, respond: { file: path.join(REPO, 'docs/icon-1024.png') } },
         { match: 'api.anthropic.com/v1/messages', respond: claude },
         { match: 'api.open-meteo.com/v1/forecast', respond: { json: weather() } },
-        { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/births/, respond: { json: { births: [] } } },   // no sports fact on the card: never an invented one
+        { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/births\/10\/24/, respond: { json: { births: [BIRTH_1024] } } },   // one real record, so the card's fact is true
+        { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/births/, respond: { json: { births: [] } } },   // no other sports fact: never an invented one
         { match: /wikipedia\.org\/api\/rest_v1\/feed\/onthisday\/events/, respond: { json: { events: [] } } },
         { match: 'api.anthropic.com/v1/models', respond: { json: { data: [{ id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', created_at: '2026-09-01T00:00:00Z' }] } } },
       ],
@@ -347,7 +356,7 @@ module.exports = {
         await h.eval(() => { const t = [...document.querySelectorAll('h2')].find((x) => x.textContent === 'Training load'); window.scrollTo(0, t.getBoundingClientRect().top + window.scrollY - 118); });
         await h.wait(300);
       } },
-    { id: '06-achievement-card', label: 'Share what you lifted', caption: 'Your lifts as a ladder of cows, cars and dinosaurs, on that morning’s sky.',
+    { id: '06-achievement-card', label: 'Share what you lifted', caption: 'A ladder of cows, cars and dinosaurs on that morning’s sky, and a sports fact from that day.',
       run: async (h) => {
         await h.tap('[data-a="tab"][data-v="history"]', { after: 400 });
         await h.tap('[data-a="cal-day"][data-v="2026-10-24"]', { after: 400 });
@@ -370,7 +379,7 @@ module.exports = {
         await h.tap('[data-a="settings"]', { after: 900 }); await h.tap('[data-act="ai-open"]', { after: 900 });
         await h.eval(() => { const el = document.getElementById('aisheet'); const what = el.querySelector('h3.sec'); el.scrollTop = what.getBoundingClientRect().top + el.scrollTop - 80; });
       } },
-    { id: '13-update', label: 'New versions in the app', caption: 'Each release offers its three best features; Later asks again in two days.', olderVersion: '1.36.0', settle: 3600 },
+    { id: '13-update', label: 'New versions in the app', caption: 'Each release offers its three best features; Later asks again in two days.', olderVersion: '1.37.1', settle: 3600 },
     { id: '14-dark-mode', label: 'Dark mode', caption: 'Follows your iPhone. Here, a 20-minute hotel-room workout with one band.', dark: true,
       run: async (h) => {
         await h.tap('[data-a="builder"]');
