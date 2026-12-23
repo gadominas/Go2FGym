@@ -46,7 +46,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.37.1';
+const VERSION = '1.38.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -364,14 +364,19 @@ function solarElevation(lat, lon, ms) {
   return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
 }
 // Sports items from a Wikipedia "On this day" list: athletes born that day, and sports events.
-const SPORT_RE = /\b(foot(ball|baller)|soccer|athlete|sprinter|runner|marathon|olympi\w*|paralympi\w*|tennis|basketball|baseball|ice hockey|hockey|boxer|boxing|wrestler|wrestling|weightlift\w*|bodybuild\w*|powerlift\w*|swimmer|cyclist|cycling|tour de france|skier|skiing|biathl\w*|ski jump\w*|figure skat\w*|speed skat\w*|gymnast|golfer|cricketer|rugby|racing driver|formula one|motorcycle racer|jockey|volleyball|handball|decathl\w*|heptathl\w*|javelin|pole vault\w*|high jump\w*|long jump\w*|shot put\w*|discus|rower|fencer|judoka|karateka|martial artist|mixed martial|world cup|grand slam|wimbledon|super bowl|stanley cup|world record|gold medal|world champion\w*|bobsle\w*|luge|luger|skeleton racer|biathlete|snowboard\w*|triathl\w*|archer|canoeist|kayaker|darts player|snooker|table tennis|badminton|squash player|curler|equestrian|surfer|skateboarder|basketball player|footballer|grandmaster|chess player|sportsman|sportswoman|sportsperson|athletics)\b/i;
+const SPORT_RE = /\b(foot(ball|baller)|soccer|athlete|sprinter|runner|marathon|olympi\w*|paralympi\w*|tennis|basketball|baseball|ice hockey|hockey|boxer|boxing|wrestler|wrestling|weightlift\w*|bodybuild\w*|powerlift\w*|swimmer|cyclist|cycling|tour de france|skier|skiing|biathl\w*|ski jump\w*|figure skat\w*|speed skat\w*|gymnast|golfer|cricketer|rugby|racing driver|formula one|motorcycle racer|jockey|volleyball|handball|decathl\w*|heptathl\w*|javelin|pole vault\w*|high jump\w*|long jump\w*|shot put\w*|discus|rower|fencer|judoka|karateka|martial artist|mixed martial|world cup|grand slam|wimbledon|super bowl|stanley cup|world record|gold medal|world champion\w*|championships?|fifa|uefa|nba|nfl|nhl|world series|bobsle\w*|luge|luger|skeleton racer|biathlete|snowboard\w*|triathl\w*|archer|canoeist|kayaker|darts player|snooker|table tennis|badminton|squash player|curler|equestrian|surfer|skateboarder|basketball player|footballer|grandmaster|chess player|sportsman|sportswoman|sportsperson|athletics)\b/i;
+// Events nobody wants on a workout card: accidents, attacks and deaths.
+const GRIM_RE = /\b(kill\w*|dead|deaths?|dies|died|fatal\w*|crash\w*|disaster|massacre\w*|bomb\w*|riot\w*|murder\w*|terror\w*|stampede|hostages?|suicide|war|collapse[sd]?|injur\w*)\b/i;
 function sportFacts(arr, kind) {
   return (Array.isArray(arr) ? arr : []).map((x) => {
-    const pg = (x.pages || [])[0] || {};
-    const desc = String(pg.description || "");
-    const hay = `${x.text || ""} ${desc}`;
-    if (!x.text || !SPORT_RE.test(hay)) return null;
-    return { kind, year: x.year, text: String(x.text).slice(0, 260), desc: desc.slice(0, 140), baltic: /lithuan|latvi|eston/i.test(hay) };
+    const text = String(x.text || ""), pages = x.pages || [];
+    // For a birthday, the page about that person (not a club or country also linked): it says what they did
+    const name = text.split(",")[0].replace(/\s*\(.*$/, "").trim().toLowerCase();
+    const own = kind === "born" ? pages.find((q) => { const t = String((q.titles && q.titles.normalized) || q.title || "").replace(/_/g, " ").replace(/\s*\(.*$/, "").trim().toLowerCase(); return t && t === name; }) : null;
+    const desc = String((own || pages[0] || {}).description || "");
+    const hay = `${text} ${desc}`;
+    if (!text || !SPORT_RE.test(hay) || (kind === "event" && GRIM_RE.test(text))) return null;
+    return { kind, year: x.year, text: text.slice(0, 260), about: own ? String(own.extract || "").replace(/\s+/g, " ").slice(0, 700) : "", baltic: /lithuan|latvi|eston/i.test(hay) };
   }).filter(Boolean).slice(0, 60);
 }
 // A photo no bigger than max pixels on its long side (camera photos are 12+ MP; the card needs ~1080).
@@ -4860,9 +4865,33 @@ function webApp() {
     });
   }
   const pad2 = (n) => String(n).padStart(2, "0");
+  // The fact without AI, straight from Wikipedia. The card's heading already says "On this day in sport".
+  const FACT_MAX = 185;   // what fits on the card
+  const ACHIEVED = /\b(won|win(s|ning|ner)?|champions?|championships?|medal(s|ist|list)?|gold|silver|bronze|titles?|records?|captain\w*|first|fastest|scored|goalscorer|plays?|played|competes?|competed|represent\w*|coach\w*|manage[srd]*|hall of fame|ranked|olympi\w*)\b/i;
+  function sentences(t) {   // split a bio into sentences, keeping initials and "Jr." together
+    const out = [];
+    String(t || "").split(" ").forEach((w) => {
+      const last = out.length - 1, prev = last >= 0 ? out[last] : "";
+      const ended = /[.!?]["')\]]*$/.test(prev) && !/(^|[\s.(])([A-Z]|Jr|Sr|St|Dr|Mr|Mrs|No|vs|c|b|née)\.$/.test(prev);
+      if (last < 0 || (ended && /^["'(]?[A-Z0-9]/.test(w))) out.push(w); else out[last] = prev + " " + w;
+    });
+    return out.filter((x) => /[.!?]["')\]]*$/.test(x));   // a bio cut off in the middle of a sentence loses that sentence
+  }
+  function clipAt(t, max) {   // shorten at a comma or, failing that, a word
+    if (t.length <= max) return t;
+    const cut = t.slice(0, max - 1), i = Math.max(cut.lastIndexOf(", "), cut.lastIndexOf("; "));
+    return (i > max * 0.5 ? cut.slice(0, i) : cut.replace(/\s+\S*$/, "")).replace(/[,;:\s]+$/, "") + "…";
+  }
   function factPlain(f) {
-    const t = f.text.replace(/\s+/g, " ").trim();
-    return f.kind === "born" ? `On this day in ${f.year}, ${t}${/,/.test(t) ? "," : ""} was born.` : `On this day in ${f.year}: ${t.replace(/\.$/, "")}.`;
+    const t = f.text.replace(/\s+/g, " ").replace(/\s*\((d|died|b)\.[^)]*\)/g, "").trim().replace(/\.$/, "");
+    if (f.kind !== "born") return clipAt(`${f.year}: ${t}.`, FACT_MAX);
+    const who = `Born in ${f.year}: ${t}.`, bio = sentences(f.about), room = FACT_MAX - who.length - 1;
+    const did = bio.slice(1).filter((x) => ACHIEVED.test(x));
+    const fits = did.find((x) => x.length <= room);
+    if (fits) return `${who} ${fits}`;
+    // the opening sentence often says it all: "… is a Norwegian footballer who plays as a striker for …"
+    if (bio[0] && /\bwho\b|\bwinn/.test(bio[0])) return clipAt(`Born in ${f.year}: ${bio[0].replace(/\s*\([^)]*\)/g, "")}`, FACT_MAX);
+    return did.length && room > 50 ? `${who} ${clipAt(did[0], room)}` : clipAt(who, FACT_MAX);
   }
   function loadFacts(s) {
     const d = new Date(s.start), md = `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
@@ -4874,42 +4903,63 @@ function webApp() {
   function gotFacts(p) {
     if (!p || p.md !== PC.md) return;
     if (p.list === null) { PC.factState = "error"; factBox(); return; }
-    const L = p.list || [], shuffle = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-    FACTS[p.md] = [...shuffle(L.filter((f) => f.baltic)), ...shuffle(L.filter((f) => !f.baltic && +f.year >= 1950)), ...shuffle(L.filter((f) => !f.baltic && !(+f.year >= 1950)))];
+    const L = (p.list || []).map((f, i) => ({ ...f, i }));
+    FACTS[p.md] = { born: L.filter((f) => f.kind === "born"), event: L.filter((f) => f.kind !== "born"), left: { born: [], event: [] }, seq: [] };
     pickFact(0);
   }
+  // 🎲 deals facts in pairs, one birthday and one event in random order, so it's always 50:50.
+  // Baltic facts come first, then 1950 onwards; when one kind runs out, it starts over.
+  function dealFacts(D) {
+    const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    const draw = (k) => {
+      if (!D.left[k].length) D.left[k] = [...shuffle(D[k].filter((f) => f.baltic)), ...shuffle(D[k].filter((f) => !f.baltic && +f.year >= 1950)), ...shuffle(D[k].filter((f) => !f.baltic && !(+f.year >= 1950)))];
+      return D.left[k].shift();
+    };
+    let kinds = shuffle(["born", "event"].filter((k) => D[k].length));
+    if (!D.seq.length) kinds.sort((a, b) => D[b].some((f) => f.baltic) - D[a].some((f) => f.baltic));
+    kinds.forEach((k) => D.seq.push(draw(k)));
+  }
   async function pickFact(i) {
-    const list = FACTS[PC.md] || [];
-    if (!list.length) { PC.factState = "none"; PC.factLine = ""; factBox(); drawCard(); return; }
-    PC.fi = ((i % list.length) + list.length) % list.length;
-    const f = list[PC.fi], key = PC.md + ":" + PC.fi;
-    const s = S.history.sessions.find((x) => x.id === PC.sid);
-    const st = s ? cardStats(s) : null;
-    const plain = factPlain(f);
+    const D = FACTS[PC.md];
+    if (!D || !(D.born.length + D.event.length)) { PC.factState = "none"; PC.factLine = ""; factBox(); drawCard(); return; }
+    while (D.seq.length <= i) dealFacts(D);
+    PC.fi = i;
+    const f = D.seq[i], key = PC.md + ":" + f.i, turn = PC.md + ":" + i;
     if (PC.lines[key]) { PC.factLine = PC.lines[key]; PC.factState = "ready"; factBox(); drawCard(); return; }
-    PC.factLine = plain + (st && st.eq ? ` Me today: ${st.eq.text} ${st.eq.emoji}` : "");
-    PC.factState = S.ai.hasKey ? "funny" : "ready";
+    const plain = PC.factLine = factPlain(f);
+    const ask = S.ai.hasKey && (f.kind === "born" ? !!f.about : /…$/.test(plain));   // events are clear as they are, unless too long
+    PC.factState = ask ? "writing" : "ready";
     factBox(); drawCard();
-    if (!S.ai.hasKey) { PC.lines[key] = PC.factLine; return; }
+    if (!ask) { PC.lines[key] = plain; return; }
     const res = await aiCall("sport_fact",
-      ["Turn this real sports fact into ONE funny line for a gym achievement card shared on Strava.",
-        "Keep the fact accurate: the person or team, the year and what happened stay as given. Then add a playful twist that links it to today's workout (what was lifted, what it equals, the minutes).",
-        "At most 28 words and at most one emoji. Affectionate, never mocking the athlete or anyone's body. No hashtags. Plain English."].join(" "),
-      { fact: plain, workout: st ? { lifted: `${fmtNum(Math.round(st.kg))} ${UNIT}`, equals: st.eq ? st.eq.text : null, minutes: st.mins } : null },
+      ["Write one short sports fact for a workout card, under the heading 'On this day in sport'.",
+        "Neutral and factual: no jokes, no puns, no opinions, no exclamation marks, no emoji, no hashtags, and nothing about the reader or their workout.",
+        "For a birthday, start with 'Born in <year>:', then the full name, the sport and country, and the most important thing the athlete did, or does now if still active.",
+        "For an event, start with '<year>:' and say what happened.",
+        "Use only what the source says; never add a result, number or date that isn't in it. At most 26 words and 170 characters. Plain English."].join(" "),
+      { kind: f.kind === "born" ? "birthday" : "event", year: f.year, source: f.text, about: f.about || null },
       { type: "object", additionalProperties: false, required: ["line"], properties: { line: { type: "string" } } });
-    if (PC.md + ":" + PC.fi !== key) return;   // moved on to another fact meanwhile
-    if (res && res.line) PC.factLine = String(res.line).slice(0, 220);
-    PC.lines[key] = PC.factLine;
+    const line = res && res.line ? String(res.line).replace(/\s+/g, " ").trim() : "";
+    PC.lines[key] = factOk(f, line) ? line : plain;
+    if (PC.md + ":" + PC.fi !== turn) return;   // moved on to another fact meanwhile
+    PC.factLine = PC.lines[key];
     PC.factState = "ready";
     factBox(); drawCard();
+  }
+  function factOk(f, line) {   // the AI's line is used only when it names the athlete and adds no number of its own
+    if (!line || line.length > FACT_MAX + 15) return false;
+    const src = `${f.year} ${f.text} ${f.about}`.replace(/(\d),(?=\d)/g, "$1");
+    if (!(line.replace(/(\d),(?=\d)/g, "$1").match(/\d+/g) || []).every((n) => new RegExp(`(^|\\D)${n}(\\D|$)`).test(src))) return false;
+    const name = f.text.split(",")[0].replace(/\s*\(.*$/, "").trim().split(" ").pop();
+    return line.includes(String(f.year)) && (f.kind !== "born" || line.includes(name));
   }
   function factBox() {
     const el = $("#pc-fact");
     if (!el) return;
     const st = PC.factState;
     el.innerHTML = `<div class="pcf-h"><b>📅 On this day in sport</b>${PC.facts !== undefined ? `<button class="link small" data-a="fact-toggle">${PC.factOn ? "Hide" : "Show"}</button>` : ""}</div>
-      <p class="pcf-t">${st === "loading" ? "Looking up today in sports history…" : st === "error" ? "Couldn't reach Wikipedia. Check the connection and try again." : st === "none" ? "No sports facts for this date." : esc(PC.factLine)}${st === "funny" ? ` <i class="pcf-ai">✨ making it funny…</i>` : ""}</p>
-      ${st === "error" ? `<button class="chip" data-a="fact-retry">↻ Try again</button>` : st === "ready" || st === "funny" ? `<button class="chip" data-a="fact-next">🎲 Another fact</button>` : ""}`;
+      <p class="pcf-t">${st === "loading" ? "Looking up today in sports history…" : st === "error" ? "Couldn't reach Wikipedia. Check the connection and try again." : st === "none" ? "No sports facts for this date." : esc(PC.factLine)}${st === "writing" ? ` <i class="pcf-ai">✨ writing it up…</i>` : ""}</p>
+      ${st === "error" ? `<button class="chip" data-a="fact-retry">↻ Try again</button>` : st === "ready" || st === "writing" ? `<button class="chip" data-a="fact-next">🎲 Another fact</button>` : ""}`;
     el.classList.toggle("off", !PC.factOn);
   }
 
@@ -5031,10 +5081,10 @@ function webApp() {
     const past = S.history.sessions.filter((x) => x.end && x.start <= s.start).sort((a, b) => a.start.localeCompare(b.start));
     const prev = past.filter((x) => x.id !== s.id).pop();
     const prevKg = prev ? volume(prev.entries).v : null;
-    const fact = PC.factOn && (PC.factState === "ready" || PC.factState === "funny") && PC.factLine ? PC.factLine : "";
-    const ffs = sq ? 28 : 32, flh = sq ? 35 : 41;
+    const fact = PC.factOn && (PC.factState === "ready" || PC.factState === "writing") && PC.factLine ? PC.factLine : "";
+    const fsm = sq || (!story && fact.length > 150), ffs = fsm ? 28 : 32, flh = fsm ? 35 : 41;   // long facts in smaller type, so 4:5 keeps its margin
     c.font = `700 ${ffs}px ${SANS}`;
-    const factLines = fact ? wrap(fact, W - pad * 2 - 52, story ? 4 : sq ? 2 : 3) : [];
+    const factLines = fact ? wrap(fact, W - pad * 2 - 52, story ? 5 : sq ? 3 : 4) : [];
     const cmpOne = sq || (fact && !story);   // with a fact, the comparison becomes one line (Story has room for both)
     c.font = `800 ${sq ? 42 : 54}px ${SANS}`;
     const capLines = PC.cap && !(fact && sq) ? wrap(PC.cap, W - pad * 2, 2) : [];

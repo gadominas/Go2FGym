@@ -2,6 +2,24 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.38.0 (2026-12-23): Real sports facts
+
+- 📅 **Facts, not jokes**: The sports fact on your achievement card is now told straight, from Wikipedia.
+- 🏅 **What the athlete did**: A birthday also says what the athlete won or does today, not just when they were born.
+- 🎲 **Half birthdays, half events**: Roll the dice and get birthdays and sports events in equal numbers.
+
+**Changes**
+
+- Achievement card: the sports fact is neutral, with no jokes and nothing about your workout
+- Birthdays include the athlete's achievement or current team, taken from their Wikipedia page
+- 🎲 Another fact deals birthdays and events 50:50, in random order
+- Accidents, attacks and deaths are left out of the events
+- With an AI key, the AI only shortens the text; a line with a wrong name or a number that isn't in the source is refused
+
+**Fixes**
+
+- A long sports fact could be cut off on the card
+
 ## 1.37.1 (2026-12-22): Safer widget
 
 - 🛡️ **Safer widget**: The Home Screen widget only reads your settings now; it never writes them.
