@@ -15,5 +15,10 @@
     "video": "1.38.0",
     "film": "1.38.0",
     "page": "1.38.0"
+  },
+  "checked": {
+    "version": "1.39.0",
+    "date": "2026-12-29",
+    "note": "1.39.0 Always upright: the rotation lock changes nothing on the screens, video, film or page"
   }
 }
