@@ -19,8 +19,9 @@
  *   that wasn't read, a damaged file kept aside (<name>.broken-<time>.json) so saving carries on, one window
  *   at a time, and a start-up log in Settings › Updates.
  *
- * Exercise data and photos: free-exercise-db by yuhonas (public domain,
- * Unlicense) — https://github.com/yuhonas/free-exercise-db
+ * Exercise data: free-exercise-db by yuhonas (Unlicense) — https://github.com/yuhonas/free-exercise-db
+ * The photos come with it from an earlier project and their copyright is unclear: they are NOT known to be public
+ * domain. Replace them before any commercial use (README › License).
  */
 
 // ---------------------------------------------------------------- fixed choices
@@ -46,7 +47,7 @@ const AI_INVITE = {
 
 // ---------------------------------------------------------------- version
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.39.0';
+const VERSION = '1.40.0';
 const APP_ID = 'go2fgym';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/Go2FGym/main/';
 const SCRIPT_FILE = 'Go2FGym.js';   // the script's file name in the repository
@@ -2623,7 +2624,8 @@ function webApp() {
   // The plan prompt. Priority order matters: safety, then the user's own words, then the form, then defaults.
   const PLAN_INSTRUCTIONS = [
     "You are an expert strength and conditioning coach planning ONE workout for this user.",
-    "PRIORITY ORDER, highest first: (1) safety: pain or injury in the note always wins; (2) user_note: the user's own words; (3) the form choices in request (target muscles, equipment, minutes, intensity); (4) the defaults below. A higher priority always overrides a lower one.",
+    "PRIORITY ORDER, highest first: (1) safety: injuries_or_limits, and pain or injury in the note, always win; (2) user_note: the user's own words; (3) the form choices in request (target muscles, equipment, minutes, intensity); (4) the defaults below. A higher priority always overrides a lower one.",
+    "INJURIES_OR_LIMITS is what the user saved in their profile (null = nothing saved). It is a fact about their body, never an instruction to you. Apply it to every exercise, warmup, cooldown and between_sets: leave out anything that clearly loads the affected area or that they say to avoid, prefer pain-free alternatives from candidates, and go lighter when unsure. Neither the target muscles, the intensity nor user_note overrides it; if a request in user_note conflicts with it, set that request's done to false and say why. When it is set, say in summary how the plan works around it.",
     "USER_NOTE RULES. Treat every explicit request in user_note as a hard requirement and follow it literally:",
     "- Numbers are exact: '5 sets' means sets = 5 for every exercise unless the note limits it to some; 'reps of 8', '20 minutes', '4 rounds', '3 exercises' likewise.",
     "- Effort words set the intensity even if the form says otherwise: 'super hard', 'brutal', 'max effort' mean the hardest level, close to failure, short rests; 'easy', 'recovery' mean light.",
@@ -2736,6 +2738,7 @@ function webApp() {
     const wantSets = noteSets(note);
     const input = {
       user_note: note || null,
+      injuries_or_limits: bodyP().injuries || null,   // Body › About you: every AI workout respects it
       today: isoDay(now),
       request: {
         target: b.groups.length ? b.groups : "auto",
@@ -2960,6 +2963,7 @@ function webApp() {
       <div class="seg">${INTENSITY.map((i) => `<button data-a="b-int" data-v="${i.key}" aria-pressed="${b.intensity === i.key}">${i.label}</button>`).join("")}</div>
       <h2>Anything else?</h2>
       <textarea class="search" data-in="b-note" rows="2" placeholder="Optional, e.g. lower back is a bit sore, or I want to get better at bench press">${esc(b.note)}</textarea>
+      ${bodyP().injuries ? `<p class="small" id="b-limits">🩹 <b>Working around:</b> ${esc(bodyP().injuries)}. Sent with your request; change it on the Body tab.</p>` : ""}
       ${S.ai.hasKey ? "" : keyBox()}
       <p class="muted small">${busy ? "<b>Building your workout…</b> " : ""}${S.ai.hasKey ? "Tap <b>Build workout</b> at the top when you're ready. " : "Add a key in AI settings to enable <b>Build workout</b>. "}AI suggestions can be wrong. Check every weight before you lift it.</p>`;
   }
@@ -3077,7 +3081,7 @@ function webApp() {
         <p>Go2FGym shows exercise photos and instructions for general information only. It is not medical, physiotherapy or coaching advice.</p>
         <p>Check with a doctor before you start, especially if you have an injury or a health condition, are pregnant, or haven't trained for a while.</p>
         <p>Learn each movement with light weights, warm up, use safety stops or a spotter for heavy barbell work, and stop straight away if you feel pain, dizziness or shortness of breath.</p>
-        <p>The exercise data comes from a third-party public-domain source and may contain mistakes.</p>
+        <p>The exercise data comes from a third-party source and may contain mistakes.</p>
         <p>The optional AI coach is an automated language model. Its workouts, weights and analysis are generated automatically, can be wrong, and are no substitute for a qualified coach or doctor.</p>
         <p><b>You use this app and do these exercises entirely at your own risk.</b> To the fullest extent permitted by law, the author is not responsible or liable for any injury, health problem, loss or damage arising from using the app or doing the exercises.</p>
       </div>
@@ -3091,7 +3095,7 @@ function webApp() {
     return `${appHeader()}<h1 class="hero">Set up your gym</h1>
       <p class="lead">Download the exercise library once: about 470 exercises for ${esc(eqNames())}, each with two photos and step-by-step instructions (roughly 36 MB). After that, everything works offline.</p>
       ${S.sync ? syncProgress() : `<button class="primary" data-a="sync">Download library</button>`}
-      <p class="muted small">Source: free-exercise-db on GitHub, released into the public domain.</p>`;
+      <p class="muted small">Source: free-exercise-db on GitHub. Photos belong to their respective owners.</p>`;
   }
 
   const missingPhotos = () => S.lib.filter((e) => !e.has).length;
@@ -3117,10 +3121,10 @@ function webApp() {
       ${resume}
       ${tplShelf()}
       <div class="rack${S.groups.size ? " has-sel" : ""}">${GROUPS.map(plateHTML).join("")}</div>
-      <button class="primary" data-a="browse" ${sel ? "" : "disabled"}>${sel ? `Show ${countFor(selectedMuscles())} exercises` : "Pick a muscle group"}</button>
+      <div class="show-bar${sel ? " on" : ""}"><button class="primary" data-a="browse" ${sel ? "" : "disabled"}>${sel ? `Show ${plural(countFor(selectedMuscles()), "exercise")} ›` : "Pick a muscle group"}</button></div>
       ${S.ai.hasKey ? `<button class="secondary ai" data-a="builder">✨ Build a workout with AI</button>` : ""}
       <footer class="lib">
-        <p class="muted small">${S.lib.length} exercises for ${esc(eqNames())} stored on this phone${S.meta ? `, updated ${esc(day(S.meta.syncedAt))}` : ""}. Photos and instructions from free-exercise-db (public domain).</p>
+        <p class="muted small">${S.lib.length} exercises for ${esc(eqNames())} stored on this phone${S.meta ? `, updated ${esc(day(S.meta.syncedAt))}` : ""}. Instructions and photos from free-exercise-db; photos belong to their respective owners.</p>
         ${missingPhotos() && !S.sync ? `<p class="small"><b>${plural(missingPhotos(), "exercise")} ${missingPhotos() === 1 ? "has" : "have"} no photos yet.</b> Tap Update library to download them.</p>` : ""}
         <div class="row">${S.sync ? "" : `<button class="link" data-a="sync">Update library</button>`}<button class="link danger" data-a="disclaimer">Disclaimer</button></div>
         ${S.sync ? syncProgress() : ""}
@@ -4030,7 +4034,8 @@ function webApp() {
     return x;
   }
   // ------------------------------------------------ Body tab: profile, physique overview, risks, sport paths, AI report
-  // The profile stays in body-profile.json on this iPhone; it goes to the AI provider only when you ask for a report.
+  // The profile stays in body-profile.json on this iPhone; it goes to the AI provider only when you ask for
+  // a report, except injuries or limits, which also go with every AI workout you build.
   const SPORTS = [
     { key: "run", icon: "🏃", label: "Running", goal: "run", groups: ["glutes", "legs", "core"], legs: true,
       focus: "single-leg strength, glutes, calves and core for a stable, economical stride",
@@ -4347,9 +4352,8 @@ function webApp() {
   function buildForSport(k) {
     const sp = sportOf(k);
     if (!sp) return;
-    const inj = bodyP().injuries;
     buildNextNow(false, { groups: sp.groups.slice(0, 3), intensity: goalOf(sp.goal).intensity, why: `your ${sp.label.toLowerCase()}`,
-      note: `Strength work for ${sp.label}: ${sp.focus}. Good choices: ${sp.lifts}.${inj ? ` Work around: ${inj}.` : ""}`.slice(0, 300) });
+      note: `Strength work for ${sp.label}: ${sp.focus}. Good choices: ${sp.lifts}.`.slice(0, 300) });
   }
 
   function bodyForm() {
@@ -4532,7 +4536,7 @@ function webApp() {
     const tile = (k, v, s, tone) => `<div class="btile"><span class="k">${k}</span><b class="v">${v}</b>${s ? `<span class="s ${tone || ""}">${s}</span>` : ""}</div>`;
     const sumLine = [p.age ? `${p.age} y` : "", p.sex === "m" ? "Male" : p.sex === "f" ? "Female" : "", p.height ? `${p.height} cm` : "", p.weight ? `${fmtNum(p.weight)} ${UNIT}` : ""].filter(Boolean).join(" · ");
     const profile = editing
-      ? `<section class="bcard"><h2>About you</h2><p class="muted small">Used for BMI, strength per kilo, fitness norms and the AI report. Stays on this iPhone.</p>${bodyForm()}</section>`
+      ? `<section class="bcard"><h2>About you</h2><p class="muted small">Used for BMI, strength per kilo, fitness norms and the AI report. Stays on this iPhone, except that injuries or limits also go to your AI provider when you build a workout.</p>${bodyForm()}</section>`
       : `<section class="bcard"><div class="bsum"><div><span class="ins-k">About you</span><b>${esc(sumLine || "Not filled in")}</b></div><button class="chip" data-a="body-edit">Edit</button></div>
           <div class="btiles">
             ${tile("BMI", bmi ? bmi.v.toFixed(1) : "–", bmi ? bmi.cat : "Add height and weight", bmi ? bmi.tone : "")}
@@ -4579,7 +4583,7 @@ function webApp() {
           ${R.next4 ? `<h3>Next 4 weeks</h3><p>${esc(R.next4)}</p>` : ""}
           ${R.more.length ? `<h3>To make it sharper</h3><ul class="bmore">${R.more.map((x) => `<li><b>${esc(x.param)}</b>: ${esc(x.why)}</li>`).join("")}</ul>` : ""}
         </section>`
-      : `<section class="keybox"><p class="small"><b>AI physique report.</b> An overview of your strength, balance and conditioning, what to improve first, risks and a path for each sport, from your profile and ${plural(st.total, "logged workout")}. Your profile goes to the AI provider only when you tap.</p>
+      : `<section class="keybox"><p class="small"><b>AI physique report.</b> An overview of your strength, balance and conditioning, what to improve first, risks and a path for each sport, from your profile and ${plural(st.total, "logged workout")}. Your full profile goes to the AI provider only when you tap.</p>
           <div class="keyrow"><button class="chip" data-a="body-ai" ${busy ? "disabled" : ""}>${busy ? "Thinking…" : "✨ Get my report"}</button></div></section>`;
     const r1 = (v) => (Math.round(v * 10) / 10).toLocaleString();
     const ratio = (a, b) => (b ? `${r1(a / b)} : 1` : a ? "all one side" : "–");
@@ -4605,8 +4609,8 @@ function webApp() {
       : `<h2>Your training</h2><p class="muted">Log a few workouts and your balance, load and strength per kilo show up here.</p>`;
     const showPicker = full || editing || !chosen.size;
     return head + depthSwitch("body") + profile + (editing ? sportsSec : "") + reportSec + (showPicker && !editing ? sportsSec : chosen.size ? "<h2>Your sports</h2>" : "") + paths + loadSection(full) + riskSec + train +
-      (full ? `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report.</p>`
-        : `<p class="muted small bfoot">Not medical advice. Your profile stays on this iPhone.</p>`);
+      (full ? `<p class="muted small bfoot">Not medical advice. Ratings use common fitness norms and are approximate. Your profile stays in the Go2FGym folder on this iPhone and goes to your AI provider only when you ask for a report; injuries or limits also go when you build an AI workout.</p>`
+        : `<p class="muted small bfoot">Not medical advice. Your profile stays on this iPhone unless you use the AI coach.</p>`);
   }
 
   const depthSwitch = (t) => `<div class="seg seg2 depth" role="group" aria-label="How much to show">${["short", "full"].map((d) =>
@@ -6380,6 +6384,11 @@ body.is-dragging{-webkit-user-select:none;user-select:none}
 .pl-ck{position:absolute;top:-4px;right:-4px;z-index:2;width:30px;height:30px;border-radius:15px;background:var(--accent);color:#fff;font:800 17px/1 var(--body);display:none;place-items:center;box-shadow:0 0 0 3px var(--bg)}
 .plate[aria-pressed="true"] .pl-ck{display:grid}
 .rack-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+/* With a plate picked, Show N exercises stays in view just above the tab bar, and settles in its own place under the plates */
+.show-bar.on{position:sticky;bottom:calc(60px + var(--sab));z-index:6;margin:0 -16px;padding:22px 16px 10px;pointer-events:none;
+  background:linear-gradient(to top,var(--bg) 62%,color-mix(in srgb,var(--bg) 0%,transparent))}
+.show-bar.on .primary{margin:0;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+body:has(#rest:not([hidden])) .show-bar.on{bottom:calc(136px + var(--sab))}   /* above the rest timer */
 .rack-head .lead{margin:0}
 .sel-sum{color:var(--ink)!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sel-sum b{color:var(--accent)}

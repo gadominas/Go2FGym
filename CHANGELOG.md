@@ -2,6 +2,24 @@
 
 All notable changes to Go2FGym. Generated from `releases.json`; edit that file, not this one.
 
+## 1.40.0 (2026-12-31): Your exercises, one tap away
+
+- 👇 **Show button in view**: Pick a muscle group and Show exercises is right there above the tabs, with no scrolling.
+- 🩹 **Works around injuries**: Every AI workout now takes the injuries or limits saved on your Body tab into account.
+- 📄 **Clearer credits**: The app no longer says the exercise photos are public domain; their copyright is unclear.
+
+**Changes**
+
+- Train: with a muscle group picked, Show exercises stays above the tab bar while you scroll
+- Build my workout shows your saved injuries or limits
+- Privacy texts say that injuries or limits go to your AI provider when you build a workout
+- Credits: exercise data is under the Unlicense; the photos' copyright is unclear
+
+**Fixes**
+
+- Build next and Build my workout ignored the injuries or limits saved on the Body tab; only the AI report and sport workouts used them
+- In a sport workout, a long note could cut off the injury
+
 ## 1.39.0 (2026-12-28): Always upright
 
 - 📱 **Always upright**: Turn your iPhone or iPad sideways and Go2FGym stays upright in your hand, as if rotation were locked.

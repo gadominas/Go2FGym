@@ -4,7 +4,7 @@
 //   node app-blueprints/repo-site/tools/capture.js . --only=01-pick-muscles
 //
 // Everything here is invented sample data. The exercise library is a small copy of free-exercise-db
-// (public domain): fixtures/exercises.json holds the 466 home exercises (instructions kept only for the
+// (photo copyright unclear, see README › License): fixtures/exercises.json holds the 466 home exercises (instructions kept only for the
 // exercises the cards show) and fixtures/images/ the photos of those exercises. Every other exercise
 // gets a tiny grey placeholder photo, so the app counts its library as downloaded; no placeholder is
 // ever on screen.

@@ -22,7 +22,7 @@ Tap the muscles. Lift the sets. Log your weights.
 <!-- header:end -->
 
 > [!NOTE]
-> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The video is recorded from the real script in the Scriptable emulator, not on a phone, with the same invented data and the AI's answers scripted, so every recording is the same. It was recorded on an earlier version: the screenshots show the app as it is now.
+> Screenshots are rendered from the app's real interface with invented sample data. Exercise photos and steps are from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (see [License](#license) for the photos). The video is recorded from the real script in the Scriptable emulator, not on a phone, with the same invented data and the AI's answers scripted, so every recording is the same. It was recorded on an earlier version: the screenshots show the app as it is now.
 
 > [!IMPORTANT]
 > **Health and safety.** Use Go2FGym and do these exercises entirely at your own risk. It is not medical, physiotherapy or coaching advice. See [Disclaimer](#disclaimer).
@@ -78,7 +78,7 @@ Go2FGym is short for **Go to the f\*\*\*g gym**. It starts from what you have: i
 - **Your workouts, one tap away.** Save any workout and start it again from the Train tab. The cards show muscle groups, photos and your average time, with the most used first.
 - **Achievement cards.** A shareable picture of what you lifted: the lift ladder from cows to cars, tractors and dinosaurs, what's next, how it compares with last time, and a QR code to the app. The **Sky** theme paints that morning's sky and weather behind it, and a real sports fact from that day can go on it too: an athlete's birthday and what they achieved, or a sports event.
 - **Know your body.** The **Body** tab holds your profile (age, sex, height, weight and BMI, plus optional VO2 max, resting heart rate, body fat and injuries) and your sports, from running and cycling to climbing. It shows your training balance and your strength per kilo of bodyweight, flags risks such as a load jump or legs too weak for your running, and gives each sport its own path with a one-tap workout.
-- **An AI physique report.** What's strong, what to improve first, the risks, a plan for each sport and the next four weeks, from your profile and your workouts. The profile stays on the phone and goes to your AI provider only when you ask for a report.
+- **An AI physique report.** What's strong, what to improve first, the risks, a plan for each sport and the next four weeks, from your profile and your workouts. The profile stays on the phone and goes to your AI provider only when you ask for a report; injuries or limits also go along when you build an AI workout, so the plan works around them.
 - **One load for every sport.** Rate how hard each workout was and add your runs and rides: everything is scored as minutes × effort, with your form (fresh to very tired), monotony and the 80 : 20 easy/hard split.
 - **Short or full.** Body and Progress open in a short view with the key points; **Full** shows every detail.
 - **Photo cards for Strava.** Your photo with the kg you lifted, what that equals in elephants or cows, time, sets and a joke on top. Save it or share it.
@@ -201,7 +201,7 @@ The optional AI coach builds a workout from your options (**✨ Build a workout 
 
 The AI only chooses exercises from your library, keeps weights at or close to what you lifted last time, and avoids loading anything you mention in the note. Check every weight anyway: it can be wrong.
 
-**What's sent to the AI provider in use:** exercise names and muscles, your sets, weights and dates, the options you chose and your note. For the physique report, only when you tap **✨ AI report**, also your Body profile (age, sex, height, weight and anything optional you filled in), your sports and your training load. No name, account or location.
+**What's sent to the AI provider in use:** exercise names and muscles, your sets, weights and dates, the options you chose, your note and, when you build a workout, the injuries or limits saved on the Body tab. For the physique report, only when you tap **✨ AI report**, also your Body profile (age, sex, height, weight and anything optional you filled in), your sports and your training load. No name, account or location.
 
 ## Settings
 
@@ -294,7 +294,7 @@ Still stuck? Open an issue with a screenshot.
 
 - **[Scriptable](https://scriptable.app)** by Simon Støvring: one JavaScript file, a WebView for the interface.
 - **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen and widgets that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
-- **[free-exercise-db](https://github.com/yuhonas/free-exercise-db)** by yuhonas: the exercise library (873 exercises with photos, steps, muscles and equipment), released into the public domain. Go2FGym downloads its `exercises.json` and photos once, then keeps them on your iPhone. It is based on **[exercises.json](https://github.com/wrkout/exercises.json)** by Ollie Jennings.
+- **[free-exercise-db](https://github.com/yuhonas/free-exercise-db)** by yuhonas: the exercise library (873 exercises with photos, steps, muscles and equipment). The exercise data is released under the Unlicense; who owns the photos is unclear (see [License](#license)). Go2FGym downloads its `exercises.json` and photos once, then keeps them on your iPhone. It is based on **[exercises.json](https://github.com/wrkout/exercises.json)** by Ollie Jennings.
 - **[Claude API](https://www.anthropic.com/api)** (Anthropic) and **[OpenAI API](https://platform.openai.com)**: the optional AI coach, with your own key.
 - **[GitHub](https://github.com/gadominas/Go2FGym)**: hosts the app, its installer (`install.js`) and `releases.json` for in-app updates.
 
@@ -327,4 +327,6 @@ A personal project, provided as is, without warranty. Not affiliated with Strava
 
 ## License
 
-[MIT](LICENSE) © 2026 Gediminas Siutilas. Exercise data and photos are public domain.
+[MIT](LICENSE) © 2026 Gediminas Siutilas. The licence covers Go2FGym's own code.
+
+The exercise data comes from free-exercise-db under the Unlicense. **The exercise photos are not known to be public domain**: free-exercise-db took them from an earlier project and [warns](https://github.com/yuhonas/free-exercise-db#license--attribution) that their copyright must be checked before commercial or public use. That includes the photos visible in this repository's screenshots, videos and `docs/site/fixtures`. Don't reuse them without checking who owns them.
